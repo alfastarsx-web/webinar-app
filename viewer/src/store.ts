@@ -30,6 +30,7 @@ interface State {
   pinned: ChatMessageDto | null;
   viewers: ViewersUpdate | null;
   ctas: CtaButtonDto[];
+  slides: { pageNumber: number; imageUrl: string }[];
   blocked: boolean;
   reject: RejectInfo | null;
   viewerName: string;
@@ -83,6 +84,20 @@ function connectRealtime(set: Set, get: Get, webinarId: string, token: string): 
   socket.on('view:mode', ({ mode }: { mode: WebinarState['viewMode'] }) =>
     set((s) => ({ webinar: s.webinar ? { ...s.webinar, viewMode: mode } : s.webinar })),
   );
+  socket.on(
+    'slide:change',
+    ({ slideIndex, imageUrl }: { slideIndex: number; imageUrl: string | null }) =>
+      set((s) => {
+        const slides = [...s.slides];
+        if (imageUrl && !slides.some((p) => p.pageNumber === slideIndex + 1)) {
+          slides.push({ pageNumber: slideIndex + 1, imageUrl });
+        }
+        return {
+          slides,
+          webinar: s.webinar ? { ...s.webinar, currentSlideIndex: slideIndex } : s.webinar,
+        };
+      }),
+  );
   socket.on('webinar:status', ({ status }: { status: WebinarState['status'] }) =>
     set((s) => ({ webinar: s.webinar ? { ...s.webinar, status } : s.webinar })),
   );
@@ -116,6 +131,7 @@ export const useStore = create<State>((set, get) => ({
   pinned: null,
   viewers: null,
   ctas: [],
+  slides: [],
   blocked: false,
   reject: null,
   viewerName: '',
@@ -152,10 +168,11 @@ export const useStore = create<State>((set, get) => ({
       stripTokenFromUrl();
       set({ viewerName: ex.viewer.name });
 
-      const [webinar, history, ctas] = await Promise.all([
+      const [webinar, history, ctas, slides] = await Promise.all([
         api.getWebinar(ex.webinarId),
         api.getMessages(ex.webinarId).catch(() => ({ items: [], pinned: null, hasMore: false })),
         api.getActiveCtas(ex.webinarId).catch(() => []),
+        api.getSlides(ex.webinarId).catch(() => ({ deckId: null, currentSlideIndex: 0, pages: [] })),
       ]);
 
       set({
@@ -163,6 +180,7 @@ export const useStore = create<State>((set, get) => ({
         ctas,
         messages: history.items ?? [],
         pinned: history.pinned ?? null,
+        slides: slides.pages ?? [],
       });
 
       connectRealtime(set, get, ex.webinarId, ex.sessionToken);

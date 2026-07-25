@@ -11,10 +11,13 @@ import { SlideView } from './SlideView';
  */
 export function ContentArea() {
   const webinar = useStore((s) => s.webinar);
+  const slides = useStore((s) => s.slides);
   if (!webinar) return null;
 
   const mode = webinar.viewMode;
   const showSlide = mode === 'slide' || mode === 'split';
+  const slideImage =
+    slides.find((p) => p.pageNumber === webinar.currentSlideIndex + 1)?.imageUrl ?? null;
 
   return (
     <div className="px-3 pt-3">
@@ -22,7 +25,7 @@ export function ContentArea() {
       {/* Slayd qatlami */}
       {showSlide && (
         <div className={mode === 'split' ? 'absolute inset-0 bottom-[33%]' : 'absolute inset-0'}>
-          <SlideView imageUrl={null} index={webinar.currentSlideIndex} />
+          <SlideView imageUrl={slideImage} index={webinar.currentSlideIndex} total={slides.length || undefined} />
         </div>
       )}
 

@@ -25,6 +25,7 @@ export interface Webinar {
   status: WebinarStatus;
   viewMode: ViewMode;
   currentSlideIndex: number;
+  activeDeckId: string | null;
   chatMode: ChatMode;
   chatSlowSeconds: number;
   viewersExtra: number;

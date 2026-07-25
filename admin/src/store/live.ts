@@ -12,6 +12,33 @@ import {
 
 const MAX = 300;
 
+export interface DeckDto {
+  id: string;
+  originalFilename: string;
+  pageCount: number;
+  processedPages: number;
+  processingStatus: 'pending' | 'processing' | 'ready' | 'failed';
+  createdAt: string;
+}
+
+// Demo slaydlar — data URI SVG (tarmoqsiz)
+function demoSlide(n: number): string {
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='1280' height='720'><rect width='100%' height='100%' fill='#1a1c28'/><text x='50%' y='50%' fill='#7c6cff' font-size='120' font-family='sans-serif' text-anchor='middle' dominant-baseline='middle'>Slayd ${n}</text></svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+const DEMO_DECK: DeckDto = {
+  id: 'demo-deck',
+  originalFilename: 'prezentatsiya.pdf',
+  pageCount: 34,
+  processedPages: 34,
+  processingStatus: 'ready',
+  createdAt: new Date().toISOString(),
+};
+const DEMO_PAGES = Array.from({ length: 34 }).map((_, i) => ({
+  pageNumber: i + 1,
+  imageUrl: demoSlide(i + 1),
+}));
+
 interface LiveState {
   demo: boolean;
   connection: 'connecting' | 'online' | 'reconnecting';
@@ -20,9 +47,18 @@ interface LiveState {
   pinned: ChatMessage | null;
   stats: Stats | null;
   ctas: CtaButton[];
+  decks: DeckDto[];
+  activeDeck: DeckDto | null;
+  slidePages: { pageNumber: number; imageUrl: string }[];
+  slideIndex: number;
 
   load: (webinarId: string, demo: boolean) => Promise<void>;
   cleanup: () => void;
+
+  loadDecks: () => Promise<void>;
+  uploadDeck: (file: File) => Promise<void>;
+  selectDeck: (deckId: string) => Promise<void>;
+  gotoSlide: (index: number) => void;
 
   sendModerator: (text: string) => void;
   announce: (text: string) => void;
@@ -54,9 +90,13 @@ export const useLive = create<LiveState>((set, get) => ({
   pinned: null,
   stats: null,
   ctas: [],
+  decks: [],
+  activeDeck: null,
+  slidePages: [],
+  slideIndex: 0,
 
   async load(webinarId, demo) {
-    set({ demo, connection: 'connecting', messages: [], pinned: null, stats: null });
+    set({ demo, connection: 'connecting', messages: [], pinned: null, stats: null, decks: [], activeDeck: null, slidePages: [] });
 
     if (demo) {
       const webinar = demoWebinars.find((w) => w.id === webinarId) ?? demoWebinars[0];
@@ -65,6 +105,10 @@ export const useLive = create<LiveState>((set, get) => ({
         ctas: demoCtas,
         messages: demoChatSeed(),
         connection: 'online',
+        decks: [DEMO_DECK],
+        activeDeck: DEMO_DECK,
+        slidePages: DEMO_PAGES,
+        slideIndex: webinar.currentSlideIndex,
       });
       stopDemo?.();
       stopDemo = startDemoLive({
@@ -79,8 +123,11 @@ export const useLive = create<LiveState>((set, get) => ({
       api.chatHistory(webinarId).catch(() => ({ items: [], pinned: null, hasMore: false })),
       api.listCtas(webinarId).catch(() => []),
     ]);
-    set({ webinar, ctas, messages: history.items, pinned: history.pinned });
+    set({ webinar, ctas, messages: history.items, pinned: history.pinned, slideIndex: webinar.currentSlideIndex });
     connectSocket(set, webinarId);
+    void (async () => {
+      await useLive.getState().loadDecks();
+    })();
   },
 
   cleanup() {
@@ -88,6 +135,47 @@ export const useLive = create<LiveState>((set, get) => ({
     socket = null;
     stopDemo?.();
     stopDemo = null;
+  },
+
+  async loadDecks() {
+    const { demo, webinar } = get();
+    if (demo || !webinar) return;
+    const decks = await api.listDecks(webinar.id).catch(() => []);
+    set({ decks });
+    const ready = decks.find((d: DeckDto) => d.id === webinar.activeDeckId) ??
+      decks.find((d: DeckDto) => d.processingStatus === 'ready');
+    if (ready) await get().selectDeck(ready.id);
+  },
+
+  async uploadDeck(file) {
+    const { demo, webinar } = get();
+    if (!webinar) return;
+    if (demo) {
+      set({ decks: [DEMO_DECK], activeDeck: DEMO_DECK, slidePages: DEMO_PAGES });
+      return;
+    }
+    await api.uploadDeck(webinar.id, file).catch(() => {});
+    await get().loadDecks();
+  },
+
+  async selectDeck(deckId) {
+    const { demo, webinar } = get();
+    if (!webinar) return;
+    if (demo) {
+      set({ activeDeck: DEMO_DECK, slidePages: DEMO_PAGES });
+      return;
+    }
+    const deck = await api.getDeck(webinar.id, deckId).catch(() => null);
+    if (deck) set({ activeDeck: deck, slidePages: deck.pages ?? [] });
+  },
+
+  gotoSlide(index) {
+    const { demo, webinar, activeDeck, slidePages } = get();
+    if (!webinar || !activeDeck) return;
+    const idx = Math.max(0, Math.min(index, slidePages.length - 1));
+    set({ slideIndex: idx });
+    if (demo) return;
+    api.gotoSlide(webinar.id, idx, activeDeck.id).catch(() => {});
   },
 
   sendModerator(text) {
@@ -233,5 +321,14 @@ function connectSocket(set: Set, webinarId: string) {
   socket.on('cta:update', ({ activeCtas }: { activeCtas: CtaButton[] }) => {
     // faol holatni sinxronlash uchun to'liq ro'yxatni qayta olamiz
     api.listCtas(webinarId).then((list) => set({ ctas: list })).catch(() => {});
+  });
+  socket.on('slide:change', ({ slideIndex }: { slideIndex: number }) => set({ slideIndex }));
+  socket.on('deck:ready', () => {
+    void useLive.getState().loadDecks();
+  });
+  socket.on('deck:failed', ({ message }: { message: string }) => {
+    // konvertatsiya xatosi — decks ro'yxatini yangilaymiz (status failed ko'rinadi)
+    void useLive.getState().loadDecks();
+    console.warn('Deck konvertatsiya xatosi:', message);
   });
 }

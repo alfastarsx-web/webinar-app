@@ -165,6 +165,23 @@ export const api = {
     req(`/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   deleteUser: (id: string) => req(`/admin/users/${id}`, { method: 'DELETE' }),
 
+  // ---- Slaydlar (TZ 3.5) ----
+  listDecks: (id: string) => req<any[]>(`/admin/webinars/${id}/decks`),
+  getDeck: (id: string, deckId: string) => req<any>(`/admin/webinars/${id}/decks/${deckId}`),
+  gotoSlide: (id: string, slideIndex: number, deckId?: string) =>
+    req(`/admin/webinars/${id}/slide`, { method: 'POST', body: JSON.stringify({ slideIndex, deckId }) }),
+  uploadDeck: async (id: string, file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    const res = await fetch(`${API_BASE}/admin/webinars/${id}/decks`, {
+      method: 'POST',
+      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+      body: fd,
+    });
+    if (!res.ok) throw new ApiError(res.status, 'Yuklash xatosi');
+    return res.json();
+  },
+
   // ---- Sozlamalar ----
   getSettings: () => req<{ webhookUrl: string | null }>('/admin/settings'),
   updateSettings: (data: { webhookUrl?: string }) =>

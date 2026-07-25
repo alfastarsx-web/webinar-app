@@ -15,6 +15,7 @@ import { ChatService } from '../chat/application/chat.service';
 import { ModerationService } from '../chat/application/moderation.service';
 import { CtaService } from '../cta/application/cta.service';
 import { WebinarsService } from '../webinars/application/webinars.service';
+import { SlidesService } from '../slides/application/slides.service';
 import { SessionsService } from '../sessions/application/sessions.service';
 import { ViewMode } from '../../common/enums';
 import { PresenceService } from './presence.service';
@@ -52,6 +53,7 @@ export class WebinarGateway
     private readonly moderation: ModerationService,
     private readonly cta: CtaService,
     private readonly webinars: WebinarsService,
+    private readonly slides: SlidesService,
     private readonly sessions: SessionsService,
     private readonly bus: RealtimeBus,
   ) {}
@@ -187,9 +189,13 @@ export class WebinarGateway
   }
 
   @SubscribeMessage('admin:slide')
-  onAdminSlide(@ConnectedSocket() client: Socket): void {
-    // Slaydlar 4-bosqichda (prezentatsiya konvertatsiyasi bilan) qo'shiladi
-    this.requireAdmin(client);
+  async onAdminSlide(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() body: { slideIndex?: number; deckId?: string },
+  ): Promise<void> {
+    const st = this.requireAdmin(client);
+    if (!st || typeof body?.slideIndex !== 'number') return;
+    await this.slides.goToSlide(st.webinarId, body.slideIndex, body.deckId).catch(() => {});
   }
 
   // --- Ichki yordamchilar ---

@@ -7,6 +7,7 @@ import { AuthModule } from '../auth/auth.module';
 import { ChatModule } from '../chat/chat.module';
 import { CtaModule } from '../cta/cta.module';
 import { WebinarModule } from '../webinars/webinar.module';
+import { SlidesModule } from '../slides/slides.module';
 import { ViewersService } from './viewers.service';
 import { ViewersBroadcaster } from './viewers.broadcaster';
 import { WebinarGateway } from './webinar.gateway';
@@ -22,6 +23,7 @@ import { WebinarGateway } from './webinar.gateway';
     ChatModule,
     CtaModule,
     WebinarModule,
+    SlidesModule,
   ],
   providers: [WebinarGateway, ViewersService, ViewersBroadcaster],
   exports: [ViewersService],
