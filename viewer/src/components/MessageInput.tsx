@@ -2,13 +2,6 @@ import { useEffect, useState } from 'react';
 import { useStore } from '../store';
 import { reasonText } from '../lib/format';
 
-const EMOJIS = [
-  '😊', '😂', '🔥', '👍', '🙏', '❤️', '👏', '🎉', '🤔', '😍',
-  '🙋', '✅', '💯', '😮', '😢', '👌', '🚀', '⭐', '💪', '🤩',
-  '😅', '🥰', '😎', '🙌', '✍️', '📚', '💡', '⏰', '❓', '‼️',
-  '😄', '😉', '🥳', '👀', '🤝', '💖', '🌟', '📝', '🎯', '🙂',
-];
-
 const MAX = 300;
 
 export function MessageInput() {
@@ -19,7 +12,6 @@ export function MessageInput() {
   const dismissReject = useStore((s) => s.dismissReject);
 
   const [text, setText] = useState('');
-  const [showEmoji, setShowEmoji] = useState(false);
 
   const disabled = blocked || chatMode === 'disabled' || chatMode === 'readonly';
 
@@ -36,7 +28,6 @@ export function MessageInput() {
     if (!t || disabled) return;
     send(t);
     setText('');
-    setShowEmoji(false);
   }
 
   const hint = blocked
@@ -55,31 +46,9 @@ export function MessageInput() {
         </div>
       )}
 
-      {showEmoji && !disabled && (
-        <div className="glass mb-2 grid grid-cols-8 gap-1 rounded-2xl p-2 animate-slideUp">
-          {EMOJIS.map((e) => (
-            <button
-              key={e}
-              onClick={() => setText((t) => (t + e).slice(0, MAX))}
-              className="rounded-lg py-1.5 text-[20px] hover:bg-surface2"
-            >
-              {e}
-            </button>
-          ))}
-        </div>
-      )}
-
       {hint && <div className="mb-1 px-1 text-[11px] text-muted">{hint}</div>}
 
       <div className="flex items-end gap-2">
-        <button
-          onClick={() => setShowEmoji((v) => !v)}
-          disabled={disabled}
-          className="glass-soft grid h-11 w-11 shrink-0 place-items-center rounded-full text-[20px] disabled:opacity-40"
-          aria-label="Emoji"
-        >
-          🙂
-        </button>
         <div className="glass-soft flex min-w-0 flex-1 items-center rounded-2xl px-3">
           <input
             value={text}
@@ -87,7 +56,6 @@ export function MessageInput() {
             maxLength={MAX}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && submit()}
-            onFocus={() => setShowEmoji(false)}
             placeholder={disabled ? '—' : 'Xabar yozing…'}
             className="min-w-0 flex-1 bg-transparent py-3 text-[15px] outline-none placeholder:text-muted disabled:opacity-50"
           />
