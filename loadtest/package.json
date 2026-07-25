@@ -1,0 +1,14 @@
+{
+  "name": "webinar-loadtest",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Vebinar WebSocket yuklama testi (TZ 5.1, 7-bosqich)",
+  "scripts": {
+    "start": "node index.mjs"
+  },
+  "dependencies": {
+    "jsonwebtoken": "^9.0.2",
+    "socket.io-client": "^4.8.1"
+  }
+}
