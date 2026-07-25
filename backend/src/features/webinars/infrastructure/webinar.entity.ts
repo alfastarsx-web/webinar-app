@@ -73,6 +73,13 @@ export class Webinar {
   @Column({ name: 'viewers_names_count', default: 12 })
   viewersNamesCount: number;
 
+  // Eng yuqori bir vaqtdagi real tomoshabinlar (peak, TZ 3.8.1)
+  @Column({ name: 'peak_viewers', default: 0 })
+  peakViewers: number;
+
+  @Column({ name: 'peak_at', type: 'timestamptz', nullable: true })
+  peakAt: Date | null;
+
   @Column({
     name: 'video_control_mode',
     type: 'varchar',

@@ -136,4 +136,41 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify({ isActive }),
     }),
+
+  // ---- Hisobotlar (TZ 3.8) ----
+  reportSummary: (id: string) => req<any>(`/admin/webinars/${id}/report/summary`),
+  reportViewers: (id: string) => req<any[]>(`/admin/webinars/${id}/report/viewers`),
+  reportLeads: (id: string) => req<any[]>(`/admin/webinars/${id}/report/leads`),
+  updateLead: (leadId: string, data: { status?: string; note?: string }) =>
+    req(`/admin/leads/${leadId}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  downloadReport: async (id: string, kind: 'viewers' | 'leads') => {
+    const res = await fetch(`${API_BASE}/admin/webinars/${id}/report/${kind}?export=xlsx`, {
+      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+    });
+    if (!res.ok) throw new ApiError(res.status, 'Eksport xatosi');
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${kind === 'viewers' ? 'tomoshabinlar' : 'leadlar'}.xlsx`;
+    a.click();
+    URL.revokeObjectURL(url);
+  },
+
+  // ---- Foydalanuvchilar (TZ 3.9) ----
+  listUsers: () => req<any[]>('/admin/users'),
+  createUser: (data: Record<string, unknown>) =>
+    req('/admin/users', { method: 'POST', body: JSON.stringify(data) }),
+  updateUser: (id: string, data: Record<string, unknown>) =>
+    req(`/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  deleteUser: (id: string) => req(`/admin/users/${id}`, { method: 'DELETE' }),
+
+  // ---- Sozlamalar ----
+  getSettings: () => req<{ webhookUrl: string | null }>('/admin/settings'),
+  updateSettings: (data: { webhookUrl?: string }) =>
+    req('/admin/settings', { method: 'PATCH', body: JSON.stringify(data) }),
 };
+
+export function currentApiBase() {
+  return API_BASE;
+}

@@ -15,6 +15,7 @@ import { ChatService } from '../chat/application/chat.service';
 import { ModerationService } from '../chat/application/moderation.service';
 import { CtaService } from '../cta/application/cta.service';
 import { WebinarsService } from '../webinars/application/webinars.service';
+import { SessionsService } from '../sessions/application/sessions.service';
 import { ViewMode } from '../../common/enums';
 import { PresenceService } from './presence.service';
 import { ViewersService } from './viewers.service';
@@ -51,6 +52,7 @@ export class WebinarGateway
     private readonly moderation: ModerationService,
     private readonly cta: CtaService,
     private readonly webinars: WebinarsService,
+    private readonly sessions: SessionsService,
     private readonly bus: RealtimeBus,
   ) {}
 
@@ -73,7 +75,12 @@ export class WebinarGateway
       } else {
         client.join(this.userRoom(st.webinarId, st.userId));
         const { isNew } = await this.presence.heartbeat(st.webinarId, st.userId, st.name);
-        if (isNew) await this.onViewerJoined(st);
+        if (isNew) {
+          const ip = client.handshake.address;
+          const ua = client.handshake.headers['user-agent'];
+          await this.sessions.open(st.webinarId, st.userId, ip, ua);
+          await this.onViewerJoined(st);
+        }
       }
     } catch (e) {
       this.logger.debug(`Ulanish rad etildi: ${(e as Error).message}`);
@@ -86,6 +93,7 @@ export class WebinarGateway
     const st = this.state.get(client.id);
     if (st && st.role === 'viewer') {
       await this.presence.leave(st.webinarId, st.userId);
+      await this.sessions.close(st.webinarId, st.userId);
     }
     this.state.delete(client.id);
   }

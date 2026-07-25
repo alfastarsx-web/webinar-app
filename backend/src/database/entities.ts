@@ -11,6 +11,7 @@ import { CtaButton } from '../features/cta/infrastructure/cta-button.entity';
 import { CtaClick } from '../features/cta/infrastructure/cta-click.entity';
 import { AuditLog } from '../features/audit/infrastructure/audit-log.entity';
 import { BannedWord } from '../features/moderation/infrastructure/banned-word.entity';
+import { AppSetting } from '../features/integrations/infrastructure/app-setting.entity';
 
 export const ENTITIES = [
   AdminUser,
@@ -26,4 +27,5 @@ export const ENTITIES = [
   CtaClick,
   AuditLog,
   BannedWord,
+  AppSetting,
 ];
