@@ -41,5 +41,11 @@ Batafsil: [`backend/README.md`](backend/README.md).
 2. ✅ Real-time yadro — chat, tomoshabinlar hisoblagichi, Redis pub/sub
 3. ✅ Viewer sahifasi — video, chat UI, CTA, barcha holatlar
 4. ✅ Admin panel — login, vebinarlar ro'yxati, 3 ustunli jonli boshqaruv, moderatsiya
-5. ⬜ Hisobotlar — loglar, leadlar, Excel eksport, webhook
-6. ⬜ Integratsiya va yuklama testi
+5. ✅ Hisobotlar + slaydlar — loglar, leadlar, Excel eksport, webhook, PDF→WebP sinxron slaydlar
+6. ✅ Deploy hujjati + yuklama testi + Swagger/OpenAPI (`/api/docs`)
+
+Deploy: [`DEPLOY.md`](DEPLOY.md) · Yuklama testi: [`loadtest/`](loadtest)
+
+> **Ishga tushirish uchun ochiq masalalar (TZ 8):** mobil ilova ↔ WebView auth (Variant A/B),
+> deep link formati, domen/hosting, brend ranglari, webhook CRM manzili — buyurtmachi/mobil
+> jamoa bilan kelishiladi. Backend ikkala auth variantiga tayyor.

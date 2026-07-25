@@ -7,6 +7,7 @@ import { ServerOptions } from 'socket.io';
 import Redis from 'ioredis';
 import { join } from 'path';
 import { NestExpressApplication } from '@nestjs/platform-express';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { HttpErrorFilter } from './http-error.filter';
 import { env } from './config/env';
@@ -55,6 +56,20 @@ async function bootstrap(): Promise<void> {
   );
 
   app.useGlobalFilters(new HttpErrorFilter());
+
+  // OpenAPI/Swagger hujjati (TZ 7: barcha endpointlar hujjatlangan) → /api/docs
+  const swaggerConfig = new DocumentBuilder()
+    .setTitle('Vebinar platformasi API')
+    .setDescription('Jonli vebinar platformasi REST API (TZ Vebinar_TZ_v1.0)')
+    .setVersion('1.0')
+    .addBearerAuth({ type: 'http', scheme: 'bearer' }, 'admin')
+    .addApiKey({ type: 'apiKey', name: 'x-viewer-token', in: 'header' }, 'viewer')
+    .build();
+  const document = SwaggerModule.createDocument(app, swaggerConfig);
+  SwaggerModule.setup('api/docs', app, document, {
+    customSiteTitle: 'Vebinar API',
+    swaggerOptions: { persistAuthorization: true },
+  });
 
   // Lokal fayl xotirasi (slayd rasmlari, spiker rasmlari) uchun statik xizmat
   if (env.storage.driver === 'local') {
