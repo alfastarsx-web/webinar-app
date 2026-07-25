@@ -22,7 +22,7 @@ function MessageRow({ m, selfName }: { m: ChatMessageDto; selfName: string }) {
     <div className="animate-slideUp px-0.5 py-1">
       <span
         className={`mr-1.5 text-[13px] font-semibold ${
-          m.isModerator ? 'text-primary' : isSelf ? 'text-emerald-400' : 'text-white/80'
+          m.isModerator ? 'text-primary' : isSelf ? 'text-emerald-600' : 'text-ink/70'
         }`}
       >
         {m.userName}
@@ -33,7 +33,7 @@ function MessageRow({ m, selfName }: { m: ChatMessageDto; selfName: string }) {
         )}
         :
       </span>
-      <span className="text-[15px] text-white/95 break-words">{m.text}</span>
+      <span className="text-[15px] text-ink break-words">{m.text}</span>
     </div>
   );
 }
@@ -87,7 +87,7 @@ export function Chat() {
           <span className="text-[13px]">📌</span>
           <div className="min-w-0">
             <div className="text-[11px] font-semibold text-primary">{pinned.userName}</div>
-            <div className="truncate text-[13px] text-white/90">{pinned.text}</div>
+            <div className="truncate text-[13px] text-ink/90">{pinned.text}</div>
           </div>
         </div>
       )}
