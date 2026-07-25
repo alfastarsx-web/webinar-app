@@ -44,13 +44,19 @@ export function CtaBlock() {
               key={cta.id}
               onClick={() => handle(cta)}
               disabled={isDone}
-              className={`w-full rounded-2xl px-4 py-3.5 text-[15px] font-semibold transition active:scale-[0.98] ${
+              className={`relative w-full overflow-hidden rounded-2xl px-4 py-3.5 text-[15px] font-semibold transition active:scale-[0.98] ${
                 isDone
                   ? 'glass-soft text-muted'
-                  : 'animate-ctaGlow bg-gradient-to-r from-[#7c6cff] to-[#a855f7] text-white glass-hi'
+                  : 'animate-ctaAttn bg-gradient-to-r from-[#7c6cff] to-[#a855f7] text-white glass-hi'
               }`}
             >
-              {isDone ? label : cta.title}
+              {!isDone && (
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute inset-y-0 left-0 w-full origin-left animate-deplete bg-white/25"
+                />
+              )}
+              <span className="relative z-10">{isDone ? label : cta.title}</span>
             </button>
           );
         })}
