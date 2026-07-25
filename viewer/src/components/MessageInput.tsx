@@ -48,7 +48,7 @@ export function MessageInput() {
         : null;
 
   return (
-    <div className="glass-bar border-t border-white/5 px-3 pt-2 pb-3">
+    <div className="glass-bar border-t border-black/5 px-3 pt-2 pb-3">
       {reject && (
         <div className="mb-1.5 rounded-lg bg-live/15 px-3 py-1.5 text-[12px] text-live animate-slideUp">
           {reasonText(reject.reason, reject.retryAfterSeconds)}

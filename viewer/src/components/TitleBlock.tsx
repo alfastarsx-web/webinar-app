@@ -13,7 +13,7 @@ export function TitleBlock() {
       <h1 className="text-[17px] font-semibold leading-tight">{webinar.title}</h1>
       {webinar.speakerName && (
         <p className="mt-1 text-[13px] text-muted">
-          Spiker: <span className="text-white/90">{webinar.speakerName}</span>
+          Spiker: <span className="text-ink/90">{webinar.speakerName}</span>
           {webinar.speakerTitle ? `, ${webinar.speakerTitle}` : ''}
         </p>
       )}

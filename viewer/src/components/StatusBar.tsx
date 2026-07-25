@@ -9,7 +9,7 @@ export function StatusBar() {
   const isLive = status === 'live';
 
   return (
-    <div className="glass-bar sticky top-0 z-30 flex items-center justify-between border-b border-white/5 px-4 py-2.5 no-select">
+    <div className="glass-bar sticky top-0 z-30 flex items-center justify-between border-b border-black/5 px-4 py-2.5 no-select">
       <div className="flex items-center gap-2">
         <span
           className={`inline-block h-2 w-2 rounded-full ${
@@ -31,7 +31,7 @@ export function StatusBar() {
           <circle cx="12" cy="12" r="7" opacity="0.5" />
           <circle cx="12" cy="12" r="3" />
         </svg>
-        <span className="tabular-nums font-medium text-white">{formatCount(total)}</span>
+        <span className="tabular-nums font-medium text-ink">{formatCount(total)}</span>
         <span>kishi</span>
       </div>
     </div>
