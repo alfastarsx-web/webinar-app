@@ -1,8 +1,13 @@
 import { Module } from '@nestjs/common';
 import { ScheduleModule } from '@nestjs/schedule';
 import { DatabaseModule } from './database/database.module';
+import { RedisModule } from './features/realtime/redis.module';
+import { RealtimeBusModule } from './features/realtime/realtime-bus.module';
+import { PresenceModule } from './features/realtime/presence.module';
 import { AuthModule } from './features/auth/auth.module';
 import { WebinarModule } from './features/webinars/webinar.module';
+import { ChatModule } from './features/chat/chat.module';
+import { CtaModule } from './features/cta/cta.module';
 import { RealtimeModule } from './features/realtime/realtime.module';
 import { SeedModule } from './features/seed/seed.module';
 import { HealthController } from './health.controller';
@@ -11,8 +16,15 @@ import { HealthController } from './health.controller';
   imports: [
     ScheduleModule.forRoot(),
     DatabaseModule,
+    // Global infratuzilma modullari
+    RedisModule,
+    RealtimeBusModule,
+    PresenceModule,
+    // Feature modullari
     AuthModule,
     WebinarModule,
+    ChatModule,
+    CtaModule,
     RealtimeModule,
     SeedModule,
   ],

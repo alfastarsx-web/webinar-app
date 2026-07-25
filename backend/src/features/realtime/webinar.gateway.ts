@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import {
   OnGatewayConnection,
   OnGatewayDisconnect,
+  OnGatewayInit,
   SubscribeMessage,
   WebSocketGateway,
   WebSocketServer,
@@ -10,7 +11,14 @@ import {
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
 import { TokenService } from '../auth/application/token.service';
+import { ChatService } from '../chat/application/chat.service';
+import { ModerationService } from '../chat/application/moderation.service';
+import { CtaService } from '../cta/application/cta.service';
+import { WebinarsService } from '../webinars/application/webinars.service';
+import { ViewMode } from '../../common/enums';
 import { PresenceService } from './presence.service';
+import { ViewersService } from './viewers.service';
+import { RealtimeBus } from './realtime-bus';
 
 type SocketRole = 'viewer' | 'admin';
 
@@ -23,16 +31,14 @@ interface SocketState {
 
 /**
  * Vebinar real-time gateway (TZ 4.3).
- *
- * Ulanish: socket.handshake.auth = { role, token, webinarId }.
- * Xona (room) = `webinar:{id}`; adminlar uchun alohida `webinar:{id}:admins`.
- *
- * Poydevor bosqichi: ulanish autentifikatsiyasi, room'lar, heartbeat va presence.
- * Chat, slayd, CTA hodisalarining to'liq mantig'i 2-bosqichda (real-time yadro) qo'shiladi —
- * handler'lar rol tekshiruvi bilan tayyor turibdi (admin:* hodisalarni viewer yubora olmaydi).
+ * handshake.auth = { role: 'viewer'|'admin', token, webinarId }.
+ * Xona'lar: webinar:{id} (hammaga), webinar:{id}:admins (adminlar),
+ * webinar:{id}:user:{userId} (shaxsiy — user:blocked uchun).
  */
 @WebSocketGateway({ cors: true })
-export class WebinarGateway implements OnGatewayConnection, OnGatewayDisconnect {
+export class WebinarGateway
+  implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect
+{
   @WebSocketServer() server: Server;
   private readonly logger = new Logger('WebinarGateway');
   private readonly state = new Map<string, SocketState>();
@@ -40,7 +46,18 @@ export class WebinarGateway implements OnGatewayConnection, OnGatewayDisconnect 
   constructor(
     private readonly tokens: TokenService,
     private readonly presence: PresenceService,
+    private readonly viewers: ViewersService,
+    private readonly chat: ChatService,
+    private readonly moderation: ModerationService,
+    private readonly cta: CtaService,
+    private readonly webinars: WebinarsService,
+    private readonly bus: RealtimeBus,
   ) {}
+
+  afterInit(server: Server): void {
+    // Feature servislari shu Server orqali broadcast qiladi
+    this.bus.setServer(server);
+  }
 
   async handleConnection(client: Socket): Promise<void> {
     try {
@@ -51,12 +68,13 @@ export class WebinarGateway implements OnGatewayConnection, OnGatewayDisconnect 
       this.state.set(client.id, st);
 
       client.join(this.room(st.webinarId));
-      if (st.role === 'admin') client.join(this.adminRoom(st.webinarId));
-
-      if (st.role === 'viewer') {
-        await this.presence.heartbeat(st.webinarId, st.userId);
+      if (st.role === 'admin') {
+        client.join(this.adminRoom(st.webinarId));
+      } else {
+        client.join(this.userRoom(st.webinarId, st.userId));
+        const { isNew } = await this.presence.heartbeat(st.webinarId, st.userId, st.name);
+        if (isNew) await this.onViewerJoined(st);
       }
-      this.logger.debug(`${st.role} ulandi: ${st.name} → ${st.webinarId}`);
     } catch (e) {
       this.logger.debug(`Ulanish rad etildi: ${(e as Error).message}`);
       client.emit('error', { message: 'Autentifikatsiya xatosi' });
@@ -77,48 +95,119 @@ export class WebinarGateway implements OnGatewayConnection, OnGatewayDisconnect 
   @SubscribeMessage('heartbeat')
   async onHeartbeat(@ConnectedSocket() client: Socket): Promise<void> {
     const st = this.requireViewer(client);
-    if (st) await this.presence.heartbeat(st.webinarId, st.userId);
+    if (st) await this.presence.heartbeat(st.webinarId, st.userId, st.name);
   }
 
   @SubscribeMessage('chat:send')
-  onChatSend(@ConnectedSocket() client: Socket, @MessageBody() _body: { text: string }): void {
-    // 2-bosqich: rate-limit, stop-words, XSS escape, DB'ga saqlash, room'ga broadcast
-    this.requireAuthed(client);
+  async onChatSend(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() body: { text?: string },
+  ): Promise<void> {
+    const st = this.state.get(client.id);
+    if (!st || !body?.text) return;
+
+    const result =
+      st.role === 'admin'
+        ? await this.chat.sendModeratorMessage(st.webinarId, { id: st.userId, name: st.name }, body.text)
+        : await this.chat.sendViewerMessage(st.webinarId, { id: st.userId, name: st.name }, body.text);
+
+    if (!result.ok) {
+      // Faqat yuboruvchiga sabab qaytariladi (blok, slow mode, yashirilgan va h.k.)
+      client.emit('chat:rejected', {
+        reason: result.reason,
+        retryAfterSeconds: result.retryAfterSeconds,
+      });
+    }
   }
 
   @SubscribeMessage('cta:click')
-  onCtaClick(@ConnectedSocket() client: Socket): void {
-    // 2-bosqich: lead yozish, admin statistikasini yangilash
-    this.requireViewer(client);
+  async onCtaClick(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() body: { ctaId?: string; formData?: unknown },
+  ): Promise<void> {
+    const st = this.requireViewer(client);
+    if (!st || !body?.ctaId) return;
+    const res = await this.cta.recordClick(
+      st.webinarId,
+      body.ctaId,
+      { id: st.userId, name: st.name },
+      body.formData,
+    );
+    client.emit('cta:result', res);
   }
 
-  // admin:* hodisalar — faqat adminlar (TZ 4.3 "Muhim" sharti)
-  @SubscribeMessage('admin:slide')
-  onAdminSlide(@ConnectedSocket() client: Socket): void {
-    this.requireAdmin(client);
+  // admin:* — faqat adminlar (TZ 4.3 "Muhim": viewer yubora olmaydi)
+
+  @SubscribeMessage('admin:viewers_extra')
+  async onAdminViewersExtra(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() body: { extra?: number },
+  ): Promise<void> {
+    const st = this.requireAdmin(client);
+    if (!st || typeof body?.extra !== 'number') return;
+    await this.viewers.setExtra(st.webinarId, body.extra);
   }
 
   @SubscribeMessage('admin:view_mode')
-  onAdminViewMode(@ConnectedSocket() client: Socket): void {
+  async onAdminViewMode(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() body: { mode?: ViewMode },
+  ): Promise<void> {
+    const st = this.requireAdmin(client);
+    if (!st || !body?.mode) return;
+    await this.webinars.setViewMode(st.webinarId, body.mode);
+  }
+
+  @SubscribeMessage('admin:delete_message')
+  async onAdminDeleteMessage(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() body: { messageId?: string },
+  ): Promise<void> {
+    const st = this.requireAdmin(client);
+    if (!st || !body?.messageId) return;
+    await this.chat.deleteMessage(st.webinarId, body.messageId, st.userId);
+  }
+
+  @SubscribeMessage('admin:block_user')
+  async onAdminBlockUser(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() body: { userId?: string; reason?: string },
+  ): Promise<void> {
+    const st = this.requireAdmin(client);
+    if (!st || !body?.userId) return;
+    await this.moderation.block(st.webinarId, body.userId, st.userId, body.reason);
+  }
+
+  @SubscribeMessage('admin:slide')
+  onAdminSlide(@ConnectedSocket() client: Socket): void {
+    // Slaydlar 4-bosqichda (prezentatsiya konvertatsiyasi bilan) qo'shiladi
     this.requireAdmin(client);
-  }
-
-  @SubscribeMessage('admin:viewers_extra')
-  onAdminViewersExtra(@ConnectedSocket() client: Socket): void {
-    this.requireAdmin(client);
-  }
-
-  // --- Serverdan mijozga broadcast yordamchilari (boshqa servislar chaqiradi) ---
-
-  emitToWebinar(webinarId: string, event: string, payload: unknown): void {
-    this.server.to(this.room(webinarId)).emit(event, payload);
-  }
-
-  emitToAdmins(webinarId: string, event: string, payload: unknown): void {
-    this.server.to(this.adminRoom(webinarId)).emit(event, payload);
   }
 
   // --- Ichki yordamchilar ---
+
+  private async onViewerJoined(st: SocketState): Promise<void> {
+    // Adminlarga yangi foydalanuvchi (TZ 4.3 admin:user_joined)
+    this.bus.toAdmins(st.webinarId, 'admin:user_joined', {
+      userId: st.userId,
+      name: st.name,
+    });
+    // Chatda "qo'shildi" tizim xabari (TZ 2.5.5) — konfiguratsiya bilan
+    try {
+      const webinar = await this.webinars.getOrFail(st.webinarId);
+      if (webinar.joinAnnounce) {
+        this.bus.toWebinar(st.webinarId, 'chat:message', {
+          id: null,
+          system: true,
+          userName: st.name,
+          text: `${st.name} vebinarga qo‘shildi`,
+          createdAt: new Date().toISOString(),
+        });
+      }
+    } catch {
+      /* vebinar topilmasa e'lon yubormaymiz */
+    }
+  }
 
   private authenticate(role: string, token: string, webinarId: string): SocketState {
     if (role === 'admin') {
@@ -138,8 +227,8 @@ export class WebinarGateway implements OnGatewayConnection, OnGatewayDisconnect 
     return `webinar:${webinarId}:admins`;
   }
 
-  private requireAuthed(client: Socket): SocketState | null {
-    return this.state.get(client.id) ?? null;
+  private userRoom(webinarId: string, userId: string): string {
+    return `webinar:${webinarId}:user:${userId}`;
   }
 
   private requireViewer(client: Socket): SocketState | null {
