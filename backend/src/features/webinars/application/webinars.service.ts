@@ -1,0 +1,124 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Webinar } from '../infrastructure/webinar.entity';
+import { WebinarStatus } from '../../../common/enums';
+import { extractYoutubeVideoId } from '../../../common/youtube';
+import {
+  CreateWebinarDto,
+  ListWebinarsQueryDto,
+  UpdateWebinarDto,
+} from '../presentation/dto/webinar.dto';
+
+@Injectable()
+export class WebinarsService {
+  constructor(
+    @InjectRepository(Webinar) private readonly webinars: Repository<Webinar>,
+  ) {}
+
+  async list(query: ListWebinarsQueryDto) {
+    const page = Math.max(1, query.page ?? 1);
+    const limit = Math.min(100, Math.max(1, query.limit ?? 20));
+    const where = query.status ? { status: query.status } : {};
+
+    const [items, total] = await this.webinars.findAndCount({
+      where,
+      order: { createdAt: 'DESC' },
+      skip: (page - 1) * limit,
+      take: limit,
+    });
+
+    return { items, total, page, limit };
+  }
+
+  async getOrFail(id: string): Promise<Webinar> {
+    const webinar = await this.webinars.findOne({ where: { id } });
+    if (!webinar) throw new NotFoundException('Vebinar topilmadi');
+    return webinar;
+  }
+
+  async create(dto: CreateWebinarDto, createdBy: string | null): Promise<Webinar> {
+    const webinar = this.webinars.create({
+      title: dto.title,
+      description: dto.description ?? null,
+      speakerName: dto.speakerName ?? null,
+      speakerTitle: dto.speakerTitle ?? null,
+      speakerPhotoUrl: dto.speakerPhotoUrl ?? null,
+      youtubeVideoId: extractYoutubeVideoId(dto.youtubeUrl),
+      scheduledAt: dto.scheduledAt ? new Date(dto.scheduledAt) : null,
+      status: dto.scheduledAt ? WebinarStatus.Scheduled : WebinarStatus.Draft,
+      createdBy,
+    });
+    this.applyOptional(webinar, dto);
+    return this.webinars.save(webinar);
+  }
+
+  async update(id: string, dto: UpdateWebinarDto): Promise<Webinar> {
+    const webinar = await this.getOrFail(id);
+    if (dto.title !== undefined) webinar.title = dto.title;
+    if (dto.description !== undefined) webinar.description = dto.description;
+    if (dto.speakerName !== undefined) webinar.speakerName = dto.speakerName;
+    if (dto.speakerTitle !== undefined) webinar.speakerTitle = dto.speakerTitle;
+    if (dto.speakerPhotoUrl !== undefined) webinar.speakerPhotoUrl = dto.speakerPhotoUrl;
+    if (dto.youtubeUrl !== undefined) {
+      webinar.youtubeVideoId = extractYoutubeVideoId(dto.youtubeUrl);
+    }
+    if (dto.scheduledAt !== undefined) webinar.scheduledAt = new Date(dto.scheduledAt);
+    if (dto.viewMode !== undefined) webinar.viewMode = dto.viewMode;
+    this.applyOptional(webinar, dto);
+    return this.webinars.save(webinar);
+  }
+
+  private applyOptional(webinar: Webinar, dto: CreateWebinarDto): void {
+    if (dto.videoControlMode !== undefined) webinar.videoControlMode = dto.videoControlMode;
+    if (dto.chatMode !== undefined) webinar.chatMode = dto.chatMode;
+    if (dto.viewersExtra !== undefined) webinar.viewersExtra = dto.viewersExtra;
+    if (dto.chatSlowSeconds !== undefined) webinar.chatSlowSeconds = dto.chatSlowSeconds;
+    if (dto.viewersNamesCount !== undefined) webinar.viewersNamesCount = dto.viewersNamesCount;
+    if (dto.accessOpen !== undefined) webinar.accessOpen = dto.accessOpen;
+    if (dto.joinAnnounce !== undefined) webinar.joinAnnounce = dto.joinAnnounce;
+  }
+
+  async start(id: string): Promise<Webinar> {
+    const webinar = await this.getOrFail(id);
+    webinar.status = WebinarStatus.Live;
+    webinar.startedAt = webinar.startedAt ?? new Date();
+    return this.webinars.save(webinar);
+  }
+
+  async end(id: string): Promise<Webinar> {
+    const webinar = await this.getOrFail(id);
+    webinar.status = WebinarStatus.Ended;
+    webinar.endedAt = new Date();
+    return this.webinars.save(webinar);
+  }
+
+  async remove(id: string): Promise<void> {
+    const webinar = await this.getOrFail(id);
+    await this.webinars.remove(webinar);
+  }
+
+  /**
+   * Viewer (WebView) uchun ochiq holat — hech qanday maxfiy ma'lumot yo'q.
+   */
+  toPublicState(webinar: Webinar) {
+    return {
+      id: webinar.id,
+      title: webinar.title,
+      description: webinar.description,
+      speakerName: webinar.speakerName,
+      speakerTitle: webinar.speakerTitle,
+      speakerPhotoUrl: webinar.speakerPhotoUrl,
+      youtubeVideoId: webinar.youtubeVideoId,
+      scheduledAt: webinar.scheduledAt,
+      status: webinar.status,
+      viewMode: webinar.viewMode,
+      currentSlideIndex: webinar.currentSlideIndex,
+      activeDeckId: webinar.activeDeckId,
+      chatMode: webinar.chatMode,
+      chatSlowSeconds: webinar.chatSlowSeconds,
+      videoControlMode: webinar.videoControlMode,
+      accessOpen: webinar.accessOpen,
+    };
+  }
+}
