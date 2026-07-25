@@ -2,8 +2,9 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Webinar } from '../infrastructure/webinar.entity';
-import { WebinarStatus } from '../../../common/enums';
+import { ViewMode, WebinarStatus } from '../../../common/enums';
 import { extractYoutubeVideoId } from '../../../common/youtube';
+import { RealtimeBus } from '../../realtime/realtime-bus';
 import {
   CreateWebinarDto,
   ListWebinarsQueryDto,
@@ -14,6 +15,7 @@ import {
 export class WebinarsService {
   constructor(
     @InjectRepository(Webinar) private readonly webinars: Repository<Webinar>,
+    private readonly bus: RealtimeBus,
   ) {}
 
   async list(query: ListWebinarsQueryDto) {
@@ -83,14 +85,27 @@ export class WebinarsService {
     const webinar = await this.getOrFail(id);
     webinar.status = WebinarStatus.Live;
     webinar.startedAt = webinar.startedAt ?? new Date();
-    return this.webinars.save(webinar);
+    const saved = await this.webinars.save(webinar);
+    this.bus.toWebinar(id, 'webinar:status', { status: WebinarStatus.Live });
+    return saved;
   }
 
   async end(id: string): Promise<Webinar> {
     const webinar = await this.getOrFail(id);
     webinar.status = WebinarStatus.Ended;
     webinar.endedAt = new Date();
-    return this.webinars.save(webinar);
+    const saved = await this.webinars.save(webinar);
+    this.bus.toWebinar(id, 'webinar:status', { status: WebinarStatus.Ended });
+    return saved;
+  }
+
+  /** Ko'rinish rejimini o'zgartiradi (video/slide/split) va barchaga yuboradi (TZ 4.3 view:mode). */
+  async setViewMode(id: string, mode: ViewMode): Promise<Webinar> {
+    const webinar = await this.getOrFail(id);
+    webinar.viewMode = mode;
+    const saved = await this.webinars.save(webinar);
+    this.bus.toWebinar(id, 'view:mode', { mode });
+    return saved;
   }
 
   async remove(id: string): Promise<void> {

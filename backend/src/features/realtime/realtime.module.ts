@@ -1,12 +1,29 @@
 import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { Webinar } from '../webinars/infrastructure/webinar.entity';
+import { ChatMessage } from '../chat/infrastructure/chat-message.entity';
+import { CtaClick } from '../cta/infrastructure/cta-click.entity';
 import { AuthModule } from '../auth/auth.module';
-import { RedisProvider } from './redis.provider';
-import { PresenceService } from './presence.service';
+import { ChatModule } from '../chat/chat.module';
+import { CtaModule } from '../cta/cta.module';
+import { WebinarModule } from '../webinars/webinar.module';
+import { ViewersService } from './viewers.service';
+import { ViewersBroadcaster } from './viewers.broadcaster';
 import { WebinarGateway } from './webinar.gateway';
 
+/**
+ * Real-time yadro: WebSocket gateway, tomoshabinlar hisoblagichi va davriy broadcaster.
+ * REDIS_CLIENT, RealtimeBus va PresenceService global modullardan keladi.
+ */
 @Module({
-  imports: [AuthModule],
-  providers: [RedisProvider, PresenceService, WebinarGateway],
-  exports: [PresenceService, WebinarGateway, RedisProvider],
+  imports: [
+    TypeOrmModule.forFeature([Webinar, ChatMessage, CtaClick]),
+    AuthModule,
+    ChatModule,
+    CtaModule,
+    WebinarModule,
+  ],
+  providers: [WebinarGateway, ViewersService, ViewersBroadcaster],
+  exports: [ViewersService],
 })
 export class RealtimeModule {}
