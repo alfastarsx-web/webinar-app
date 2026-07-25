@@ -4,6 +4,7 @@ import { useAuth } from './store/auth';
 import { LoginPage } from './pages/LoginPage';
 import { WebinarsPage } from './pages/WebinarsPage';
 import { LivePage } from './pages/LivePage';
+import { UsersPage } from './pages/UsersPage';
 import { Shell } from './components/Shell';
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
@@ -45,6 +46,14 @@ export default function App() {
         element={
           <RequireAuth>
             <LivePage />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/users"
+        element={
+          <RequireAuth>
+            <UsersPage />
           </RequireAuth>
         }
       />

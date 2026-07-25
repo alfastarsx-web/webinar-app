@@ -6,6 +6,7 @@ import { demoWebinars } from '../lib/demo';
 import type { Webinar } from '../types';
 import { formatDateTime, statusColor, statusLabel } from '../lib/format';
 import { WebinarFormModal } from './WebinarFormModal';
+import { ReportModal } from './ReportModal';
 
 export function WebinarsPage() {
   const isDemo = useAuth((s) => s.status === 'demo');
@@ -14,6 +15,7 @@ export function WebinarsPage() {
   const [items, setItems] = useState<Webinar[]>([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<Webinar | 'new' | null>(null);
+  const [report, setReport] = useState<Webinar | null>(null);
 
   async function refresh() {
     setLoading(true);
@@ -103,6 +105,9 @@ export function WebinarsPage() {
                       >
                         Boshqarish
                       </button>
+                      <button className="btn-ghost !px-3 !py-1.5" onClick={() => setReport(w)}>
+                        Hisobot
+                      </button>
                       <button className="btn-ghost !px-3 !py-1.5" onClick={() => setEditing(w)}>
                         Tahrir
                       </button>
@@ -132,6 +137,8 @@ export function WebinarsPage() {
           }}
         />
       )}
+
+      {report && <ReportModal webinar={report} demo={isDemo} onClose={() => setReport(null)} />}
     </div>
   );
 }

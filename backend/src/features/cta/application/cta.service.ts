@@ -8,6 +8,7 @@ import { Webinar } from '../../webinars/infrastructure/webinar.entity';
 import { CtaType } from '../../../common/enums';
 import { PresenceService } from '../../realtime/presence.service';
 import { RealtimeBus } from '../../realtime/realtime-bus';
+import { WebhookService } from '../../integrations/application/webhook.service';
 
 export interface ClickResponse {
   ok: boolean;
@@ -27,6 +28,7 @@ export class CtaService {
     @InjectRepository(Webinar) private readonly webinars: Repository<Webinar>,
     private readonly presence: PresenceService,
     private readonly bus: RealtimeBus,
+    private readonly webhook: WebhookService,
   ) {}
 
   /** Viewer uchun faol CTA'lar (ochiq maydonlar). */
@@ -101,7 +103,7 @@ export class CtaService {
       this.presence.secondsSinceJoin(webinarId, viewer.id),
     ]);
 
-    await this.clicks.save(
+    const saved = await this.clicks.save(
       this.clicks.create({
         webinarId,
         ctaId,
@@ -113,6 +115,21 @@ export class CtaService {
         secondsSinceJoin: secondsSinceJoin ?? null,
       }),
     );
+
+    // Tashqi CRM'ga lead webhook (TZ 3.8.5) — bloklamaydi
+    void this.webhook.fireLead({
+      leadId: saved.id,
+      webinarId,
+      ctaId,
+      ctaTitle: cta.title,
+      ctaType: cta.type,
+      name: saved.userName,
+      phone: saved.userPhone,
+      formData: saved.formData,
+      slideIndex: saved.slideIndexAtClick,
+      secondsSinceJoin: saved.secondsSinceJoin,
+      clickedAt: saved.clickedAt,
+    });
 
     switch (cta.type) {
       case CtaType.Link:

@@ -129,3 +129,51 @@ export const isDemo = () => !getRefresh();
 function getRefresh() {
   return localStorage.getItem('wa_refresh');
 }
+
+export const demoSummary = {
+  uniqueViewers: 1893,
+  peak: 1024,
+  peakAt: new Date(Date.now() - 1200_000).toISOString(),
+  avgDurationSeconds: 1380,
+  totalSessions: 2140,
+  chatMessages: 512,
+  activeChatters: 214,
+  ctaClicks: 63,
+  leads: 63,
+  conversionPercent: 3.3,
+  retention: Array.from({ length: 20 }).map((_, i) => ({
+    t: Math.round((i / 20) * 100),
+    active: Math.round(900 - i * 22 + Math.sin(i) * 40),
+  })),
+};
+
+export const demoViewerLog = NAMES.map((n, i) => ({
+  userId: `u${i}`,
+  name: n,
+  phone: `+99890${String(1000000 + i * 137).slice(0, 7)}`,
+  joinedAt: new Date(Date.now() - 1800_000).toISOString(),
+  leftAt: i % 3 === 0 ? null : new Date(Date.now() - 200_000).toISOString(),
+  totalSeconds: 600 + i * 90,
+  sessions: 1 + (i % 2),
+  messages: (i * 3) % 11,
+  ctaClicked: i % 4 === 0,
+  device: i % 2 ? 'ios' : 'android',
+}));
+
+export const demoLeads = NAMES.slice(0, 6).map((n, i) => ({
+  id: `lead-${i}`,
+  name: n,
+  phone: `+99890${String(1000000 + i * 311).slice(0, 7)}`,
+  ctaTitle: 'Kursga yoziling — 50% chegirma',
+  clickedAt: new Date(Date.now() - i * 300_000).toISOString(),
+  secondsSinceJoin: 600 + i * 120,
+  slideIndex: 8 + i,
+  formData: null,
+  status: (['new', 'called', 'won', 'lost'] as const)[i % 4],
+  note: null as string | null,
+}));
+
+export const demoUsers = [
+  { id: 'admin', email: 'admin@webinar.uz', fullName: 'Administrator', role: 'admin', isActive: true, lastLoginAt: new Date().toISOString(), createdAt: new Date(Date.now() - 30 * 86400_000).toISOString() },
+  { id: 'mod1', email: 'diyora@webinar.uz', fullName: 'Diyora Karimova', role: 'moderator', isActive: true, lastLoginAt: new Date(Date.now() - 86400_000).toISOString(), createdAt: new Date(Date.now() - 10 * 86400_000).toISOString() },
+];

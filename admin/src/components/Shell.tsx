@@ -1,4 +1,4 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../store/auth';
 
 export function Shell({ children }: { children: React.ReactNode }) {
@@ -6,6 +6,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const status = useAuth((s) => s.status);
   const logout = useAuth((s) => s.logout);
   const navigate = useNavigate();
+  const isAdmin = user?.role === 'admin';
 
   return (
     <div className="app-shell flex h-full flex-col">
@@ -21,6 +22,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <span className="rounded-full bg-primary/20 px-2 py-0.5 text-[11px] text-primary">demo</span>
           )}
         </Link>
+
+        <nav className="flex items-center gap-1">
+          <NavItem to="/" label="Vebinarlar" />
+          {isAdmin && <NavItem to="/users" label="Foydalanuvchilar" />}
+        </nav>
 
         <div className="flex items-center gap-3">
           <div className="text-right">
@@ -41,5 +47,21 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
       <main className="min-h-0 flex-1 overflow-hidden">{children}</main>
     </div>
+  );
+}
+
+function NavItem({ to, label }: { to: string; label: string }) {
+  return (
+    <NavLink
+      to={to}
+      end={to === '/'}
+      className={({ isActive }) =>
+        `rounded-lg px-3 py-1.5 text-[13px] font-medium transition ${
+          isActive ? 'bg-white/10 text-white' : 'text-muted hover:text-white'
+        }`
+      }
+    >
+      {label}
+    </NavLink>
   );
 }

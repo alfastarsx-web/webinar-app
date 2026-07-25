@@ -39,6 +39,14 @@ export class ViewersBroadcaster {
         const update = await this.viewers.build(webinar);
         this.bus.toWebinar(webinar.id, 'viewers:update', update);
 
+        // Peak (eng yuqori real onlayn) — hisobot uchun (TZ 3.8.1)
+        if (update.real > (webinar.peakViewers ?? 0)) {
+          await this.webinars.update(webinar.id, {
+            peakViewers: update.real,
+            peakAt: new Date(),
+          });
+        }
+
         const [messages, ctaClicks] = await Promise.all([
           this.messages.count({ where: { webinarId: webinar.id, isDeleted: false } }),
           this.ctaClicks.count({ where: { webinarId: webinar.id } }),
