@@ -25,6 +25,21 @@ export function LivePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, isDemo]);
 
+  // Klaviatura yorliqlari (TZ 3.5.4): →/← slayd, V video, S slayd
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      const st = useLive.getState();
+      if (e.key === 'ArrowRight') st.gotoSlide(st.slideIndex + 1);
+      else if (e.key === 'ArrowLeft') st.gotoSlide(st.slideIndex - 1);
+      else if (e.key === 'v' || e.key === 'V') st.setViewMode('video');
+      else if (e.key === 's' || e.key === 'S') st.setViewMode('slide');
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   if (!webinar) {
     return <div className="grid h-full place-items-center text-muted">Yuklanmoqda…</div>;
   }

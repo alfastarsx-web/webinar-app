@@ -46,6 +46,10 @@ export const api = {
     return req<{ items: any[]; pinned: any; hasMore: boolean }>(`/webinars/${id}/messages?${q}`);
   },
   getActiveCtas: (id: string) => req<CtaButtonDto[]>(`/webinars/${id}/cta`),
+  getSlides: (id: string) =>
+    req<{ deckId: string | null; currentSlideIndex: number; pages: { pageNumber: number; imageUrl: string }[] }>(
+      `/webinars/${id}/slides`,
+    ),
   clickCta: (id: string, ctaId: string, formData?: Record<string, unknown>) =>
     req<CtaClickResult>(`/webinars/${id}/cta/${ctaId}/click`, {
       method: 'POST',

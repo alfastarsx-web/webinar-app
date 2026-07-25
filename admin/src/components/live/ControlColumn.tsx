@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useLive } from '../../store/live';
 import type { ChatMode, ViewMode } from '../../types';
+import { SlidesPanel } from './SlidesPanel';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -37,17 +38,7 @@ export function ControlColumn() {
   return (
     <div className="flex min-h-0 flex-col gap-3 overflow-y-auto thin-scroll pr-1">
       {/* Slaydlar (TZ 3.5) */}
-      <Section title="Slaydlar">
-        <div className="flex items-center justify-between rounded-lg glass-soft px-3 py-2">
-          <button className="btn-ghost !px-2.5 !py-1">◀</button>
-          <span className="text-[13px] tabular-nums">
-            {webinar.currentSlideIndex + 1} <span className="text-muted">/ 34</span>
-          </span>
-          <button className="btn-ghost !px-2.5 !py-1">▶</button>
-        </div>
-        <button className="btn-ghost mt-2 w-full text-[12px]">⊞ Grid ko‘rinish · PDF yuklash</button>
-        <p className="mt-1.5 text-[11px] text-muted">Prezentatsiya konvertatsiyasi keyingi bosqichda ulanadi.</p>
-      </Section>
+      <SlidesPanel />
 
       {/* Ko'rinish rejimi (TZ 2.3.4) */}
       <Section title="Ko‘rinish">
