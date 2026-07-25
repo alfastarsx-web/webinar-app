@@ -1,0 +1,76 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  /* Tashqi (ekran atrofi) — chuqur, sovuq qora */
+  background: #06070b;
+  color: #eef0f6;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
+}
+
+@layer components {
+  /* "Ekran" foni — tekis qora emas, chuqur slate gradient + yumshoq rangli nur.
+     Glass panellar shu rangdan tus oladi (liquid glass). */
+  .app-shell {
+    background:
+      radial-gradient(125% 85% at 50% -12%, rgba(109, 94, 252, 0.22), transparent 58%),
+      radial-gradient(90% 60% at 108% 108%, rgba(56, 120, 255, 0.14), transparent 55%),
+      radial-gradient(80% 50% at -10% 30%, rgba(168, 85, 247, 0.1), transparent 55%),
+      linear-gradient(180deg, #141621 0%, #101119 55%, #0b0c13 100%);
+  }
+
+  /* Shaffof, blur qilingan panel (frosted glass) */
+  .glass {
+    background: rgba(255, 255, 255, 0.055);
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+  }
+
+  /* Sticky panel/footer — kuchliroq blur, fon ostidan o'tadi */
+  .glass-bar {
+    background: rgba(16, 17, 26, 0.5);
+    backdrop-filter: blur(22px) saturate(180%);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+  }
+
+  /* Kiritish maydoni / chip uslubi */
+  .glass-soft {
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+  }
+
+  /* Yuqori nuqtada nozik yorug'lik (glass qirrasi) */
+  .glass-hi {
+    box-shadow:
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.08),
+      0 8px 30px -12px rgba(0, 0, 0, 0.6);
+  }
+}
+
+/* Chat oqimi uchun ingichka skrollbar */
+.thin-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+.thin-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+}
+
+.no-select {
+  -webkit-user-select: none;
+  user-select: none;
+}
