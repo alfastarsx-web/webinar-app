@@ -9,9 +9,7 @@ Texnik topshiriq: `Vebinar_TZ_v1.0`.
 |-------|-----------|-----------|-------|
 | [`backend/`](backend) | REST API + real-time server | — | Server (NestJS) |
 | [`viewer/`](viewer) | Vebinar sahifasi (Viewer) | Mobil ilova foydalanuvchisi | WebView (React) |
-| `admin/` | Admin / moderator panel | Moderator / Administrator | Desktop brauzer (React) |
-
-`admin/` keyingi bosqichda qo'shiladi.
+| [`admin/`](admin) | Admin / moderator panel | Moderator / Administrator | Desktop brauzer (React) |
 
 ## Texnologiya
 
@@ -42,6 +40,6 @@ Batafsil: [`backend/README.md`](backend/README.md).
 1. ✅ Backend poydevori — DB sxemasi, auth, vebinar CRUD, WebSocket skeleti
 2. ✅ Real-time yadro — chat, tomoshabinlar hisoblagichi, Redis pub/sub
 3. ✅ Viewer sahifasi — video, chat UI, CTA, barcha holatlar
-4. ⬜ Admin panel — jonli boshqaruv, moderatsiya, PDF konvertatsiya
+4. ✅ Admin panel — login, vebinarlar ro'yxati, 3 ustunli jonli boshqaruv, moderatsiya
 5. ⬜ Hisobotlar — loglar, leadlar, Excel eksport, webhook
 6. ⬜ Integratsiya va yuklama testi
