@@ -44,10 +44,10 @@ export function CtaBlock() {
               key={cta.id}
               onClick={() => handle(cta)}
               disabled={isDone}
-              className={`w-full rounded-xl px-4 py-3 text-[15px] font-semibold transition active:scale-[0.98] ${
+              className={`w-full rounded-2xl px-4 py-3.5 text-[15px] font-semibold transition active:scale-[0.98] ${
                 isDone
-                  ? 'bg-surface2 text-muted'
-                  : 'bg-primary text-white animate-ctaGlow hover:bg-primaryHover'
+                  ? 'glass-soft text-muted'
+                  : 'animate-ctaGlow bg-gradient-to-r from-[#7c6cff] to-[#a855f7] text-white glass-hi'
               }`}
             >
               {isDone ? label : cta.title}

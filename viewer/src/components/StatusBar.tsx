@@ -9,7 +9,7 @@ export function StatusBar() {
   const isLive = status === 'live';
 
   return (
-    <div className="sticky top-0 z-30 flex items-center justify-between bg-bg/90 px-4 py-2.5 backdrop-blur border-b border-border no-select">
+    <div className="glass-bar sticky top-0 z-30 flex items-center justify-between border-b border-white/5 px-4 py-2.5 no-select">
       <div className="flex items-center gap-2">
         <span
           className={`inline-block h-2 w-2 rounded-full ${

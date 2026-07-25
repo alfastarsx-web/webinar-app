@@ -21,7 +21,7 @@ export function CtaFormModal({ cta, onClose, onSubmit }: Props) {
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60" onClick={onClose}>
       <div
-        className="w-full max-w-md rounded-t-2xl bg-surface p-5 pb-8 animate-slideUp"
+        className="glass glass-hi w-full max-w-md rounded-t-3xl p-5 pb-8 animate-slideUp"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-border" />
@@ -32,7 +32,7 @@ export function CtaFormModal({ cta, onClose, onSubmit }: Props) {
               <span className="text-[12px] text-muted">{f.label}</span>
               <input
                 type={f.type ?? 'text'}
-                className="rounded-lg border border-border bg-surface2 px-3 py-2.5 text-[15px] outline-none focus:border-primary"
+                className="glass-soft rounded-xl px-3 py-2.5 text-[15px] outline-none focus:border-primary"
                 value={values[f.name] ?? ''}
                 onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))}
               />

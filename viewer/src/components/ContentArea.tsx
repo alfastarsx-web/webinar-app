@@ -17,7 +17,8 @@ export function ContentArea() {
   const showSlide = mode === 'slide' || mode === 'split';
 
   return (
-    <div className="relative aspect-video w-full overflow-hidden bg-black">
+    <div className="px-3 pt-3">
+    <div className="glass-hi relative aspect-video w-full overflow-hidden rounded-2xl border border-white/10 bg-black">
       {/* Slayd qatlami */}
       {showSlide && (
         <div className={mode === 'split' ? 'absolute inset-0 bottom-[33%]' : 'absolute inset-0'}>
@@ -37,6 +38,7 @@ export function ContentArea() {
       >
         <VideoPlayer videoId={webinar.youtubeVideoId} controlMode={webinar.videoControlMode} />
       </div>
+    </div>
     </div>
   );
 }

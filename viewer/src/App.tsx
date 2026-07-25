@@ -76,7 +76,7 @@ export default function App() {
   }
 
   return (
-    <div className="mx-auto flex h-full max-w-[440px] flex-col overflow-hidden bg-bg shadow-2xl">
+    <div className="app-shell mx-auto flex h-full max-w-[440px] flex-col overflow-hidden shadow-2xl ring-1 ring-white/5">
       {body}
     </div>
   );

@@ -48,7 +48,7 @@ export function MessageInput() {
         : null;
 
   return (
-    <div className="border-t border-border bg-bg px-3 pt-2 pb-3">
+    <div className="glass-bar border-t border-white/5 px-3 pt-2 pb-3">
       {reject && (
         <div className="mb-1.5 rounded-lg bg-live/15 px-3 py-1.5 text-[12px] text-live animate-slideUp">
           {reasonText(reject.reason, reject.retryAfterSeconds)}
@@ -56,7 +56,7 @@ export function MessageInput() {
       )}
 
       {showEmoji && !disabled && (
-        <div className="mb-2 grid grid-cols-8 gap-1 rounded-xl border border-border bg-surface p-2 animate-slideUp">
+        <div className="glass mb-2 grid grid-cols-8 gap-1 rounded-2xl p-2 animate-slideUp">
           {EMOJIS.map((e) => (
             <button
               key={e}
@@ -75,12 +75,12 @@ export function MessageInput() {
         <button
           onClick={() => setShowEmoji((v) => !v)}
           disabled={disabled}
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface2 text-[20px] disabled:opacity-40"
+          className="glass-soft grid h-11 w-11 shrink-0 place-items-center rounded-full text-[20px] disabled:opacity-40"
           aria-label="Emoji"
         >
           🙂
         </button>
-        <div className="flex min-w-0 flex-1 items-center rounded-2xl bg-surface2 px-3">
+        <div className="glass-soft flex min-w-0 flex-1 items-center rounded-2xl px-3">
           <input
             value={text}
             disabled={disabled}

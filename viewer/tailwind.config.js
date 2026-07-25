@@ -4,14 +4,14 @@ export default {
   theme: {
     extend: {
       colors: {
-        bg: '#0b0b0f',
-        surface: '#15151d',
-        surface2: '#1e1e29',
-        border: '#2a2a37',
-        primary: '#6d5efc',
-        primaryHover: '#5b4de8',
-        live: '#ef4444',
-        muted: '#8b8b9a',
+        bg: '#0d0f16',
+        surface: 'rgba(255,255,255,0.05)',
+        surface2: 'rgba(255,255,255,0.08)',
+        border: 'rgba(255,255,255,0.1)',
+        primary: '#7c6cff',
+        primaryHover: '#6a58f5',
+        live: '#ff5a5a',
+        muted: '#9a9aad',
       },
       fontFamily: {
         sans: ['-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],

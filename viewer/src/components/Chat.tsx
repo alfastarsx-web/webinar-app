@@ -83,7 +83,7 @@ export function Chat() {
       </div>
 
       {pinned && (
-        <div className="mx-3 mb-1 flex items-start gap-2 rounded-lg border border-border bg-surface2 px-3 py-2">
+        <div className="glass mx-3 mb-1 flex items-start gap-2 rounded-xl px-3 py-2">
           <span className="text-[13px]">📌</span>
           <div className="min-w-0">
             <div className="text-[11px] font-semibold text-primary">{pinned.userName}</div>
