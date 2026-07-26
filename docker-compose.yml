@@ -50,6 +50,18 @@ services:
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-change-me-access}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-change-me-refresh}
       VIEWER_TOKEN_SECRET: ${VIEWER_TOKEN_SECRET:-change-me-viewer}
+      # Ruxsat etilgan frontend domenlari (viewer + admin)
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      # Birinchi bootda yaratiladigan admin
+      SEED_DEMO: ${SEED_DEMO:-true}
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@webinar.uz}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-admin12345}
+      # Slayd rasmlari lokal diskda (volume orqali saqlanadi)
+      STORAGE_DRIVER: local
+      STORAGE_LOCAL_DIR: storage
+      STORAGE_PUBLIC_URL: ${STORAGE_PUBLIC_URL:-http://localhost:4100/static}
+    volumes:
+      - storage:/app/storage
     ports:
       - "${PORT:-4100}:4100"
     profiles:
@@ -58,3 +70,4 @@ services:
 volumes:
   pgdata:
   redisdata:
+  storage:
