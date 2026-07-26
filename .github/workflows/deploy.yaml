@@ -1,0 +1,67 @@
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: deploy
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+
+          HOST="${{ secrets.SSH_HOST }}"
+          SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=30 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=accept-new"
+
+          # Serverda bajariladigan buyruqlar (idempotent).
+          # office.myteacher.uz kabi: git pull -> build (frontend+backend) -> pm2 restart.
+          cat > /tmp/remote-deploy.sh <<'REMOTE'
+          set -e
+          source ~/.nvm/nvm.sh 2>/dev/null || true
+          source ~/.profile 2>/dev/null || true
+          cd /var/www/webinar
+          git pull
+          bash scripts/build.sh
+          pm2 restart webinar-api || pm2 start backend/dist/main.js --name webinar-api --cwd backend
+          REMOTE
+
+          max=5
+          attempt=0
+          while :; do
+            attempt=$((attempt+1))
+            echo "::group::Deploy urinish $attempt/$max"
+            ssh-keyscan -H "$HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+            set +e +o pipefail
+            ssh $SSH_OPTS root@"$HOST" 'bash -s' < /tmp/remote-deploy.sh 2>&1 | tee /tmp/ssh-out.log
+            code=${PIPESTATUS[0]}
+            set -e -o pipefail
+            echo "::endgroup::"
+
+            if [ "$code" -eq 0 ]; then
+              echo "Deploy muvaffaqiyatli ($attempt-urinishda)."
+              exit 0
+            fi
+
+            if grep -qiE "Permission denied|Too many authentication failures|publickey" /tmp/ssh-out.log; then
+              echo "SSH AUTENTIFIKATSIYA xatosi — deploy kaliti serverda ishlamayapti."
+              echo "SSH_PRIVATE_KEY public jufti serverda root ~/.ssh/authorized_keys da bo'lishi kerak (SSH_HOST to'g'ri bo'lsin)."
+              exit "$code"
+            fi
+
+            if [ "$code" -ne 255 ]; then
+              echo "Remote buyruq xatosi (exit $code) — ulanish muammosi emas, to'xtatildi."
+              exit "$code"
+            fi
+
+            if [ "$attempt" -ge "$max" ]; then
+              echo "SSH ulanishi $max marta uzildi (exit 255). Deploy bajarilmadi."
+              exit 1
+            fi
+
+            wait_s=$((attempt*10))
+            echo "SSH ulanishi uzildi. ${wait_s}s dan keyin qayta uriniladi..."
+            sleep "$wait_s"
+          done
