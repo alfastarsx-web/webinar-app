@@ -119,8 +119,9 @@
               '<td><span class="tag ' + s[1] + '">' + (w.status === 'live' ? '<span class="dot pulse"></span>' : '') + s[0] + '</span></td>' +
               '<td style="color:var(--muted)">' + dt(w.scheduledAt) + '</td>' +
               '<td style="text-align:center">' + (w.status === 'draft' ? '—' : fmt(w.viewersExtra || 0)) + '</td>' +
-              '<td><div class="row-actions"><button class="btn btn-primary btn-sm" data-live="' + w.id + '">Boshqarish</button><button class="btn btn-outline btn-sm" data-report="' + w.id + '">Hisobot</button><button class="btn btn-ghost btn-sm" data-edit="' + w.id + '">Tahrir</button><button class="btn btn-sm" style="color:var(--rose)" data-del="' + w.id + '">O\'chirish</button></div></td></tr>'; }).join('') + '</tbody></table>';
+              '<td><div class="row-actions"><button class="btn btn-primary btn-sm" data-live="' + w.id + '">Boshqarish</button><button class="btn btn-outline btn-sm" data-link="' + w.id + '">🔗 Havola</button><button class="btn btn-outline btn-sm" data-report="' + w.id + '">Hisobot</button><button class="btn btn-ghost btn-sm" data-edit="' + w.id + '">Tahrir</button><button class="btn btn-sm" style="color:var(--rose)" data-del="' + w.id + '">O\'chirish</button></div></td></tr>'; }).join('') + '</tbody></table>';
           tbl.querySelectorAll('[data-live]').forEach(function (b) { b.onclick = function () { location.hash = '#/webinars/' + b.dataset.live + '/live'; }; });
+          tbl.querySelectorAll('[data-link]').forEach(function (b) { b.onclick = function () { linkModal(items.filter(function (x) { return x.id === b.dataset.link; })[0]); }; });
           tbl.querySelectorAll('[data-edit]').forEach(function (b) { b.onclick = function () { webinarModal(items.filter(function (x) { return x.id === b.dataset.edit; })[0], load); }; });
           tbl.querySelectorAll('[data-report]').forEach(function (b) { b.onclick = function () { reportModal(items.filter(function (x) { return x.id === b.dataset.report; })[0]); }; });
           tbl.querySelectorAll('[data-del]').forEach(function (b) { b.onclick = async function () { var w = items.filter(function (x) { return x.id === b.dataset.del; })[0]; if (!confirm('"' + w.title + '" o\'chirilsinmi?')) return; await api('/admin/webinars/' + w.id, { method: 'DELETE' }); toast('O\'chirildi'); load(); }; });
@@ -134,6 +135,27 @@
     ov.innerHTML = '<div class="modal ' + (cls || '') + '">' + html + '</div>';
     ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
     document.body.appendChild(ov); return ov;
+  }
+  function linkModal(w) {
+    var base = location.origin + '/viewer/?w=' + w.id;
+    var withToken = base + '&token=<TOKEN>';
+    var ov = modal('<div class="modal-head"><div><h2>Vebinar havolasi</h2><div class="sub">' + esc(w.title) + '</div></div><button class="btn btn-ghost btn-sm" data-x>✕</button></div>' +
+      '<div class="modal-body">' +
+      '<label class="label">Iframe uchun havola (ilovaning kurslar bo\'limiga qo\'ying)</label>' +
+      '<div style="display:flex;gap:8px"><input class="input" id="lnk" readonly value="' + esc(base) + '"><button class="btn btn-primary" id="cp">Nusxalash</button></div>' +
+      '<div style="margin-top:16px;background:#f8fafc;border-radius:10px;padding:12px 14px;font-size:12.5px;color:var(--muted);line-height:1.6">' +
+      '<b style="color:var(--ink)">Eslatma:</b> bu havola vebinarni ko\'rsatadi. Foydalanuvchi ismi va telefoni chatда/lead\'da ko\'rinishi uchun mobil ilova havola oxiriga tokenni qo\'shishi kerak:<br>' +
+      '<code style="display:block;margin-top:6px;color:#334155;word-break:break-all">' + esc(withToken) + '</code>' +
+      'Token mobil ilova tomonidan <code>VIEWER_TOKEN_SECRET</code> bilan imzolanadi (TZ 4.6). Tokensiz — demo/ochiq ko\'rinish.' +
+      '</div></div>' +
+      '<div class="modal-foot"><button class="btn btn-ghost" data-x>Yopish</button></div>');
+    ov.querySelectorAll('[data-x]').forEach(function (b) { b.onclick = function () { ov.remove(); }; });
+    ov.querySelector('#cp').onclick = function () {
+      var inp = ov.querySelector('#lnk'); inp.select();
+      var done = function () { toast('Havola nusxalandi'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(base).then(done, function () { try { document.execCommand('copy'); done(); } catch (e) {} });
+      else { try { document.execCommand('copy'); done(); } catch (e) {} }
+    };
   }
   function webinarModal(w, onSaved) {
     var f = w || {};
