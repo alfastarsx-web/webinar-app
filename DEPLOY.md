@@ -2,14 +2,61 @@
 
 Vebinar platformasini ishga tushirish (TZ 6-bosqich: sinov efiri, deploy, hujjatlashtirish).
 
-## Talablar
+Struktura **office.myteacher.uz (MyTeacher CRM) kabi**: **bitta NestJS servis** frontend'ni ham,
+API'ni ham beradi, `pm2` bilan boshqariladi, `main`ga push'da GitHub Actions orqali avtomatik deploy.
 
-- Docker + Docker Compose
-- Domenlar (tavsiya): `webinar.domen.uz` (viewer + API), `admin.webinar.domen.uz` (admin panel)
-- SSL sertifikatlar (Let's Encrypt) — butun trafik HTTPS/WSS (TZ 5.3)
-- Serverda **poppler-utils** (backend Docker image ichida o'rnatiladi — slaydlar konvertatsiyasi uchun)
+- `/` → viewer (mobil WebView SPA)
+- `/admin` → admin panel SPA
+- `/api/v1` → REST API · `/api/docs` → Swagger · `/static` → slaydlar · `/socket.io` → WebSocket
 
-## 1. Backend + Postgres + Redis (Docker Compose)
+## Deploy — office.myteacher.uz uslubi (tavsiya)
+
+### Server talablari (bir marta)
+Node 20+, PostgreSQL, Redis, **poppler-utils** (PDF→rasm), `pm2`. Postgres'da `webinar` bazasi/foydalanuvchisi.
+
+```bash
+# repo
+git clone git@github.com:alfastarsx-web/webinar-app.git /var/www/webinar
+cd /var/www/webinar
+
+# backend/.env (git'ga tushmaydi)
+cat > backend/.env <<EOF
+NODE_ENV=production
+PORT=4100
+CORS_ORIGINS=
+DB_HOST=127.0.0.1
+DB_PORT=5432
+DB_NAME=webinar
+DB_USER=webinar
+DB_PASS=<kuchli-parol>
+TYPEORM_SYNC=true
+REDIS_HOST=127.0.0.1
+REDIS_PORT=6379
+JWT_ACCESS_SECRET=<random-64>
+JWT_REFRESH_SECRET=<random-64>
+VIEWER_TOKEN_SECRET=<mobil-jamoa-bilan-umumiy-secret>
+SEED_ADMIN_EMAIL=admin@webinar.uz
+SEED_ADMIN_PASSWORD=<admin-parol>
+STORAGE_DRIVER=local
+STORAGE_LOCAL_DIR=storage
+STORAGE_PUBLIC_URL=https://webinar.domen.uz/static
+EOF
+
+# build (frontend + backend) va pm2 bilan ishga tushirish
+bash scripts/build.sh
+pm2 start backend/dist/main.js --name webinar-api --cwd backend
+pm2 save
+```
+
+Tekshirish: `curl http://localhost:4100/api/v1/health`. Nginx orqali domenga ulang (pastdagi namuna).
+
+### Avtomatik deploy (GitHub Actions)
+`.github/workflows/deploy.yaml` `main`ga har push'da: SSH → `git pull` → `scripts/build.sh` → `pm2 restart webinar-api`.
+Repo **Settings → Secrets** ga qo'ying: `SSH_HOST` (46.8.195.59), `SSH_PRIVATE_KEY` (public jufti serverda `root ~/.ssh/authorized_keys` da). Bu office.myteacher.uz bilan bir xil mexanizm.
+
+---
+
+## Muqobil: Docker Compose (Postgres+Redis+backend birga)
 
 Repo ildizida `.env` yarating (compose o'qiydi):
 

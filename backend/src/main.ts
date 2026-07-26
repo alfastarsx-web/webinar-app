@@ -6,6 +6,8 @@ import { createAdapter } from '@socket.io/redis-adapter';
 import { ServerOptions } from 'socket.io';
 import Redis from 'ioredis';
 import { join } from 'path';
+import { existsSync } from 'fs';
+import type { Request, Response } from 'express';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
@@ -74,6 +76,25 @@ async function bootstrap(): Promise<void> {
   // Lokal fayl xotirasi (slayd rasmlari, spiker rasmlari) uchun statik xizmat
   if (env.storage.driver === 'local') {
     app.useStaticAssets(join(process.cwd(), env.storage.localDir), { prefix: '/static/' });
+  }
+
+  // Frontend'larni bitta servisdan berish (office.myteacher.uz CRM uslubi):
+  //   /        -> viewer (mobil WebView SPA)
+  //   /admin   -> admin panel SPA
+  // Deploy build'lari backend/public/ ga joylanadi (public/ + public/admin/).
+  const publicDir = join(process.cwd(), 'public');
+  if (existsSync(publicDir)) {
+    app.useStaticAssets(publicDir, { index: false });
+    const viewerIndex = join(publicDir, 'index.html');
+    const adminIndex = join(publicDir, 'admin', 'index.html');
+    // SPA fallback — API/static/socket.io'dan tashqari GET so'rovlar index.html'ga
+    const http = app.getHttpAdapter().getInstance();
+    http.get(/^\/(?!api\/|static\/|socket\.io\/).*/, (req: Request, res: Response) => {
+      const file = req.path === '/admin' || req.path.startsWith('/admin/') ? adminIndex : viewerIndex;
+      if (existsSync(file)) return res.sendFile(file);
+      return res.status(404).send('Not found');
+    });
+    Logger.log('Frontend xizmati yoqildi: / (viewer), /admin (admin)', 'Bootstrap');
   }
 
   const redisAdapter = new RedisIoAdapter(app);

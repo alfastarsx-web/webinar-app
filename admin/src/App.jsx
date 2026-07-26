@@ -21,7 +21,7 @@ export default function App() {
     return (
         <ToasterProvider toaster={toaster}>
             <ToasterComponent/>
-            <BrowserRouter>
+            <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '') || '/'}>
                 <AuthProvider>
                     <HeaderProvider>
                         <Routes>
