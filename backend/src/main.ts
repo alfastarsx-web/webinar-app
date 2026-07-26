@@ -42,7 +42,7 @@ async function bootstrap(): Promise<void> {
     logger: ['log', 'error', 'warn'],
   });
 
-  app.setGlobalPrefix('api/v1');
+  app.setGlobalPrefix('api');
 
   app.enableCors({
     origin: env.corsOrigins.length ? env.corsOrigins : true,
@@ -78,23 +78,26 @@ async function bootstrap(): Promise<void> {
     app.useStaticAssets(join(process.cwd(), env.storage.localDir), { prefix: '/static/' });
   }
 
-  // Frontend'larni bitta servisdan berish (office.myteacher.uz CRM uslubi):
-  //   /        -> viewer (mobil WebView SPA)
-  //   /admin   -> admin panel SPA
-  // Deploy build'lari backend/public/ ga joylanadi (public/ + public/admin/).
+  // Frontend'lar (toza HTML/CSS/JS) bitta servisdan beriladi:
+  //   /viewer  -> mobil WebView vebinar sahifasi
+  //   /admin   -> admin panel
+  //   /        -> /viewer/ ga yo'naltiriladi
+  // Deploy build'lari backend/public/{viewer,admin}/ ga joylanadi.
   const publicDir = join(process.cwd(), 'public');
   if (existsSync(publicDir)) {
-    app.useStaticAssets(publicDir, { index: false });
-    const viewerIndex = join(publicDir, 'index.html');
+    app.useStaticAssets(join(publicDir, 'viewer'), { prefix: '/viewer' });
+    app.useStaticAssets(join(publicDir, 'admin'), { prefix: '/admin' });
+    const viewerIndex = join(publicDir, 'viewer', 'index.html');
     const adminIndex = join(publicDir, 'admin', 'index.html');
-    // SPA fallback — API/static/socket.io'dan tashqari GET so'rovlar index.html'ga
     const http = app.getHttpAdapter().getInstance();
-    http.get(/^\/(?!api\/|static\/|socket\.io\/).*/, (req: Request, res: Response) => {
-      const file = req.path === '/admin' || req.path.startsWith('/admin/') ? adminIndex : viewerIndex;
-      if (existsSync(file)) return res.sendFile(file);
-      return res.status(404).send('Not found');
-    });
-    Logger.log('Frontend xizmati yoqildi: / (viewer), /admin (admin)', 'Bootstrap');
+    http.get('/', (_req: Request, res: Response) => res.redirect('/viewer/'));
+    http.get(/^\/viewer(\/.*)?$/, (_req: Request, res: Response) =>
+      existsSync(viewerIndex) ? res.sendFile(viewerIndex) : res.status(404).send('Not found'),
+    );
+    http.get(/^\/admin(\/.*)?$/, (_req: Request, res: Response) =>
+      existsSync(adminIndex) ? res.sendFile(adminIndex) : res.status(404).send('Not found'),
+    );
+    Logger.log('Frontend xizmati: /viewer (WebView), /admin (panel)', 'Bootstrap');
   }
 
   const redisAdapter = new RedisIoAdapter(app);
@@ -110,7 +113,7 @@ async function bootstrap(): Promise<void> {
   }
 
   await app.listen(env.port);
-  Logger.log(`Vebinar backend ishga tushdi: http://localhost:${env.port}/api/v1`, 'Bootstrap');
+  Logger.log(`Vebinar backend ishga tushdi: http://localhost:${env.port}/api`, 'Bootstrap');
 }
 
 bootstrap();

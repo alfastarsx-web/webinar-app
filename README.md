@@ -5,21 +5,22 @@ Texnik topshiriq: `Vebinar_TZ_v1.0`.
 
 ## Loyiha tarkibi
 
-| Papka | Komponent | Kim uchun | Muhit |
-|-------|-----------|-----------|-------|
-| [`backend/`](backend) | REST API + real-time server | — | Server (NestJS) |
-| [`viewer/`](viewer) | Vebinar sahifasi (Viewer) | Mobil ilova foydalanuvchisi | WebView (React) |
-| [`admin/`](admin) | Admin / moderator panel | Moderator / Administrator | Desktop brauzer (React) |
+| Papka | Komponent | Kim uchun | Yo'l |
+|-------|-----------|-----------|------|
+| [`backend/`](backend) | REST API + real-time + frontend'larni beradi | — | `/api`, `/socket.io`, `/static` (NestJS) |
+| [`viewer/`](viewer) | Vebinar sahifasi (Viewer) | Mobil ilova foydalanuvchisi | `/viewer` (toza HTML/CSS/JS) |
+| [`admin/`](admin) | Admin / moderator panel | Moderator / Administrator | `/admin` (toza HTML/CSS/JS) |
+
+Struktura **office.myteacher.uz (CRM) kabi** — bitta NestJS servis API'ni ham, frontend'larni ham beradi (`pm2` + GitHub Actions deploy). Frontendlar **build'siz toza HTML/CSS/JS** (`socket.io` vendor qilingan).
 
 ## Texnologiya
 
-- **Backend:** NestJS (Node.js + TypeScript), TypeORM
+- **Backend:** NestJS (Node.js + TypeScript), TypeORM · global prefiks `/api`
 - **Real-time:** Socket.IO + Redis adapter (gorizontal masshtablash)
-- **Ma'lumotlar bazasi:** PostgreSQL 15+
-- **Kesh / pub-sub:** Redis 7
-- **Fayl xotirasi:** S3-mos obyekt xotirasi (yoki lokal disk + CDN)
-- **Frontend:** React 18 + Vite + TypeScript + Tailwind CSS
-- **Deploy:** Docker + Docker Compose
+- **Ma'lumotlar bazasi:** PostgreSQL 15+ · **Kesh/pub-sub:** Redis 7
+- **Fayl xotirasi:** lokal disk (`/static`) yoki S3-mos
+- **Frontend:** toza HTML + CSS + Vanilla JS (build step yo'q)
+- **Deploy:** `pm2` + GitHub Actions (yoki Docker Compose)
 
 ## Ishga tushirish (dev)
 
