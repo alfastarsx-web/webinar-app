@@ -55,7 +55,8 @@
     var m = location.pathname.match(/\/w\/([^/]+)/);
     if (m) id = decodeURIComponent(m[1]);
     if (!id) id = qs('w');
-    return { webinarId: id, token: qs('token') };
+    // Ilova iframe'idan: name va userId querydan keladi
+    return { webinarId: id, token: qs('token'), name: qs('name'), userId: qs('userId') || qs('uid') || qs('user_id') };
   }
   function stripToken() {
     var u = new URL(location.href);
@@ -66,9 +67,9 @@
 
   async function init() {
     var entry = readEntry();
-    if (entry.token) return startWithToken(entry);   // mobil ilova tokeni bilan
-    if (entry.webinarId) return startGuest(entry.webinarId); // ?w=<id> -> mehmon sifatida real
-    return startDemo();                              // hech narsa yo'q -> demo
+    if (entry.token) return startWithToken(entry);              // mobil ilova imzolangan tokeni bilan
+    if (entry.webinarId) return startGuest(entry.webinarId, entry.name, entry.userId); // ?w=<id>[&name=&userId=]
+    return startDemo();                                          // hech narsa yo'q -> demo
   }
 
   async function startWithToken(entry) {
@@ -79,11 +80,14 @@
     } catch (e) { state.screen = 'error'; state.error = e.message; render(); }
   }
 
-  async function startGuest(webinarId) {
+  async function startGuest(webinarId, name, userId) {
     try {
-      var guestId = localStorage.getItem('wv_guest') || '';
-      var ex = await api('/auth/guest', { method: 'POST', body: JSON.stringify({ webinarId: webinarId, guestId: guestId, deviceType: deviceType() }) });
-      if (ex.guestId) localStorage.setItem('wv_guest', ex.guestId);
+      var body = { webinarId: webinarId, deviceType: deviceType() };
+      if (userId) body.userId = userId;                          // ilova foydalanuvchisi
+      else { var g = localStorage.getItem('wv_guest'); if (g) body.userId = g; } // anonim mehmon (barqaror)
+      if (name) body.name = name;
+      var ex = await api('/auth/guest', { method: 'POST', body: JSON.stringify(body) });
+      if (!userId && ex.userId) localStorage.setItem('wv_guest', ex.userId);
       await startReal(ex);
     } catch (e) { state.screen = 'error'; state.error = e.message; render(); }
   }
