@@ -306,7 +306,7 @@
     if (vid) {
       var origin = encodeURIComponent(location.origin);
       var controls = w.videoControlMode === 'free' ? 1 : 0;
-      var src = 'https://www.youtube-nocookie.com/embed/' + vid + '?playsinline=1&rel=0&modestbranding=1&controls=' + controls + '&enablejsapi=1&origin=' + origin + '&iv_load_policy=3&fs=0';
+      var src = 'https://www.youtube-nocookie.com/embed/' + vid + '?autoplay=1&playsinline=1&rel=0&modestbranding=1&controls=' + controls + '&enablejsapi=1&origin=' + origin + '&iv_load_policy=3&fs=0';
       html += '<div class="' + videoCls + '" style="position:absolute;inset:' + (mode === 'video' ? '0' : 'auto') + '">' +
         '<iframe src="' + src + '" title="Vebinar" allow="autoplay; encrypted-media; picture-in-picture" frameborder="0"></iframe>' +
         (w.videoControlMode === 'strict' ? '<div class="video-overlay"></div>' : '') + '</div>';
