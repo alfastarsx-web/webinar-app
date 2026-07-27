@@ -1,6 +1,6 @@
 import { Body, Controller, Post } from '@nestjs/common';
 import { AuthService } from '../application/auth.service';
-import { ViewerExchangeDto } from './dto/auth.dto';
+import { GuestDto, ViewerExchangeDto } from './dto/auth.dto';
 
 @Controller('auth')
 export class ViewerAuthController {
@@ -12,5 +12,11 @@ export class ViewerAuthController {
   @Post('webview')
   webview(@Body() dto: ViewerExchangeDto) {
     return this.auth.exchangeViewerToken(dto.token, dto.deviceType, dto.appVersion);
+  }
+
+  /** Mehmon (guest) sessiyasi — tokensiz ko'rish (iframe `?w=<id>`). */
+  @Post('guest')
+  guest(@Body() dto: GuestDto) {
+    return this.auth.guestSession(dto.webinarId, dto.guestId, dto.name, dto.deviceType);
   }
 }

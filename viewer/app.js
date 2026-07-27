@@ -62,33 +62,50 @@
     if (u.searchParams.has('token')) { u.searchParams.delete('token'); history.replaceState({}, '', u.toString()); }
   }
 
+  function deviceType() { return /android/i.test(navigator.userAgent) ? 'android' : /iphone|ipad|ios/i.test(navigator.userAgent) ? 'ios' : 'unknown'; }
+
   async function init() {
     var entry = readEntry();
-    if (!entry.token) return startDemo();
+    if (entry.token) return startWithToken(entry);   // mobil ilova tokeni bilan
+    if (entry.webinarId) return startGuest(entry.webinarId); // ?w=<id> -> mehmon sifatida real
+    return startDemo();                              // hech narsa yo'q -> demo
+  }
+
+  async function startWithToken(entry) {
     try {
-      var device = /android/i.test(navigator.userAgent) ? 'android' : /iphone|ipad|ios/i.test(navigator.userAgent) ? 'ios' : 'unknown';
-      var ex = await api('/auth/webview', { method: 'POST', body: JSON.stringify({ token: entry.token, deviceType: device }) });
-      state.sessionToken = ex.sessionToken;
-      state.viewerName = ex.viewer && ex.viewer.name || 'Siz';
+      var ex = await api('/auth/webview', { method: 'POST', body: JSON.stringify({ token: entry.token, deviceType: deviceType() }) });
       stripToken();
-      var results = await Promise.all([
-        api('/webinars/' + ex.webinarId),
-        api('/webinars/' + ex.webinarId + '/messages').catch(function () { return { items: [], pinned: null }; }),
-        api('/webinars/' + ex.webinarId + '/cta').catch(function () { return []; }),
-        api('/webinars/' + ex.webinarId + '/slides').catch(function () { return { pages: [] }; }),
-      ]);
-      state.webinar = results[0];
-      state.messages = results[1].items || [];
-      state.pinned = results[1].pinned || null;
-      state.ctas = results[2] || [];
-      state.slides = (results[3] && results[3].pages) || [];
-      state.mode = 'connecting';
-      connect(ex.webinarId);
-      applyScreen();
-      render();
-    } catch (e) {
-      state.screen = 'error'; state.error = e.message; render();
-    }
+      await startReal(ex);
+    } catch (e) { state.screen = 'error'; state.error = e.message; render(); }
+  }
+
+  async function startGuest(webinarId) {
+    try {
+      var guestId = localStorage.getItem('wv_guest') || '';
+      var ex = await api('/auth/guest', { method: 'POST', body: JSON.stringify({ webinarId: webinarId, guestId: guestId, deviceType: deviceType() }) });
+      if (ex.guestId) localStorage.setItem('wv_guest', ex.guestId);
+      await startReal(ex);
+    } catch (e) { state.screen = 'error'; state.error = e.message; render(); }
+  }
+
+  async function startReal(ex) {
+    state.sessionToken = ex.sessionToken;
+    state.viewerName = ex.viewer && ex.viewer.name || 'Siz';
+    var results = await Promise.all([
+      api('/webinars/' + ex.webinarId),
+      api('/webinars/' + ex.webinarId + '/messages').catch(function () { return { items: [], pinned: null }; }),
+      api('/webinars/' + ex.webinarId + '/cta').catch(function () { return []; }),
+      api('/webinars/' + ex.webinarId + '/slides').catch(function () { return { pages: [] }; }),
+    ]);
+    state.webinar = results[0];
+    state.messages = results[1].items || [];
+    state.pinned = results[1].pinned || null;
+    state.ctas = results[2] || [];
+    state.slides = (results[3] && results[3].pages) || [];
+    state.mode = 'connecting';
+    connect(ex.webinarId);
+    applyScreen();
+    render();
   }
 
   function applyScreen() {

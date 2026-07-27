@@ -15,6 +15,24 @@ export class RefreshDto {
   refreshToken: string;
 }
 
+export class GuestDto {
+  @IsString()
+  @IsNotEmpty({ message: 'webinarId yo’q' })
+  webinarId: string;
+
+  @IsOptional()
+  @IsString()
+  guestId?: string;
+
+  @IsOptional()
+  @IsString()
+  name?: string;
+
+  @IsOptional()
+  @IsString()
+  deviceType?: string;
+}
+
 export class ViewerExchangeDto {
   // Mobil ilova bergan qisqa muddatli kirish tokeni (JWT)
   @IsString()
