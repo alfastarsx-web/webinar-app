@@ -138,15 +138,15 @@
   }
   function linkModal(w) {
     var base = location.origin + '/viewer/?w=' + w.id;
-    var withToken = base + '&token=<TOKEN>';
+    var withUser = base + '&name=<ISM>&userId=<FOYDALANUVCHI_ID>';
     var ov = modal('<div class="modal-head"><div><h2>Vebinar havolasi</h2><div class="sub">' + esc(w.title) + '</div></div><button class="btn btn-ghost btn-sm" data-x>✕</button></div>' +
       '<div class="modal-body">' +
       '<label class="label">Iframe uchun havola (ilovaning kurslar bo\'limiga qo\'ying)</label>' +
       '<div style="display:flex;gap:8px"><input class="input" id="lnk" readonly value="' + esc(base) + '"><button class="btn btn-primary" id="cp">Nusxalash</button></div>' +
       '<div style="margin-top:16px;background:#f8fafc;border-radius:10px;padding:12px 14px;font-size:12.5px;color:var(--muted);line-height:1.6">' +
-      '<b style="color:var(--ink)">Eslatma:</b> bu havola vebinarni ko\'rsatadi. Foydalanuvchi ismi va telefoni chatда/lead\'da ko\'rinishi uchun mobil ilova havola oxiriga tokenni qo\'shishi kerak:<br>' +
-      '<code style="display:block;margin-top:6px;color:#334155;word-break:break-all">' + esc(withToken) + '</code>' +
-      'Token mobil ilova tomonidan <code>VIEWER_TOKEN_SECRET</code> bilan imzolanadi (TZ 4.6). Tokensiz — demo/ochiq ko\'rinish.' +
+      '<b style="color:var(--ink)">Eslatma:</b> foydalanuvchi chatда va lead\'da o\'z ismi bilan ko\'rinishi uchun mobil ilova havolaga <code>name</code> va <code>userId</code> qo\'shadi (querydan olinadi):<br>' +
+      '<code style="display:block;margin-top:6px;color:#334155;word-break:break-all">' + esc(withUser) + '</code>' +
+      '<code>name</code>/<code>userId</code>\'siz — foydalanuvchi "Mehmon" sifatida ko\'rinadi.' +
       '</div></div>' +
       '<div class="modal-foot"><button class="btn btn-ghost" data-x>Yopish</button></div>');
     ov.querySelectorAll('[data-x]').forEach(function (b) { b.onclick = function () { ov.remove(); }; });

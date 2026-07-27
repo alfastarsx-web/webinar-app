@@ -172,17 +172,18 @@ export class AuthService {
   }
 
   /**
-   * Mehmon (guest) sessiyasi — tokensiz ko'rish uchun (masalan ilova iframe'idan
-   * `?w=<id>` bilan). Telefon yo'q; ism "Mehmon". guestId brauzerda saqlanadi
-   * (localStorage) — yangilanganda o'sha mehmon qoladi.
+   * Mehmon/query sessiyasi — tokensiz ko'rish uchun (ilova iframe'idan
+   * `?w=<id>&name=<ism>&userId=<id>` bilan). Ism va userId querydan keladi.
+   * userId berilmasa — anonim mehmon (ism "Mehmon"), id brauzerda saqlanadi.
    */
-  async guestSession(webinarId: string, guestId?: string, name?: string, deviceType?: string) {
+  async guestSession(webinarId: string, userId?: string, name?: string, deviceType?: string) {
     const webinar = await this.webinars.findOne({ where: { id: webinarId } });
     if (!webinar) throw new BadRequestException('Vebinar topilmadi');
     if (webinar.status === WebinarStatus.Ended) throw new ForbiddenException('Bu vebinar yakunlangan');
     if (!webinar.accessOpen) throw new ForbiddenException('Vebinarga kirish vaqtincha yopiq');
 
-    const external = 'guest-' + (guestId || Math.random().toString(36).slice(2) + Date.now().toString(36));
+    // userId bo'lsa — ilova foydalanuvchisi (barqaror kimlik); bo'lmasa — anonim mehmon
+    const external = userId ? String(userId) : 'guest-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
     let viewer = await this.viewers.findOne({ where: { externalUserId: external } });
     const device = this.parseDevice(deviceType);
     if (!viewer) {
@@ -199,7 +200,7 @@ export class AuthService {
       name: viewer.name,
       webinarId: webinar.id,
     });
-    return { sessionToken, webinarId: webinar.id, viewer: { id: viewer.id, name: viewer.name }, guestId: external.replace(/^guest-/, '') };
+    return { sessionToken, webinarId: webinar.id, viewer: { id: viewer.id, name: viewer.name }, userId: external };
   }
 
   private parseDevice(v?: string): DeviceType {

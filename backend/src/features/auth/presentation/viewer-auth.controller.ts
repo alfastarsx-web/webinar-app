@@ -14,9 +14,9 @@ export class ViewerAuthController {
     return this.auth.exchangeViewerToken(dto.token, dto.deviceType, dto.appVersion);
   }
 
-  /** Mehmon (guest) sessiyasi — tokensiz ko'rish (iframe `?w=<id>`). */
+  /** Mehmon/query sessiyasi — tokensiz ko'rish (iframe `?w=<id>&name=&userId=`). */
   @Post('guest')
   guest(@Body() dto: GuestDto) {
-    return this.auth.guestSession(dto.webinarId, dto.guestId, dto.name, dto.deviceType);
+    return this.auth.guestSession(dto.webinarId, dto.userId, dto.name, dto.deviceType);
   }
 }

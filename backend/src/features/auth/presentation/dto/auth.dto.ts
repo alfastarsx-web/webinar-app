@@ -20,10 +20,12 @@ export class GuestDto {
   @IsNotEmpty({ message: 'webinarId yo’q' })
   webinarId: string;
 
+  // Ilova foydalanuvchisining id'si (querydan). Bo'lmasa — anonim mehmon.
   @IsOptional()
   @IsString()
-  guestId?: string;
+  userId?: string;
 
+  // Ko'rsatiladigan ism (querydan).
   @IsOptional()
   @IsString()
   name?: string;
