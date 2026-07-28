@@ -69,6 +69,15 @@ export class CtaService {
     return cta;
   }
 
+  async remove(id: string) {
+    const cta = await this.buttons.findOne({ where: { id } });
+    if (!cta) throw new NotFoundException('CTA topilmadi');
+    const webinarId = cta.webinarId;
+    await this.buttons.remove(cta);
+    await this.broadcastActive(webinarId);
+    return { ok: true };
+  }
+
   /** Faol CTA'lar ro'yxatini barchaga yuboradi (TZ 4.3 cta:update). */
   async broadcastActive(webinarId: string): Promise<void> {
     const active = await this.listActive(webinarId);

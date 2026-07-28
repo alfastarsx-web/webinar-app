@@ -338,9 +338,44 @@
   }
   function renderCtaPanel(live, id) {
     var el = document.getElementById('ctaPanel'); if (!el) return;
-    if (!live.ctas.length) { el.innerHTML = '<div style="font-size:12px;color:var(--muted-l)">CTA yo\'q</div>'; return; }
-    el.innerHTML = live.ctas.map(function (c) { return '<label style="display:flex;align-items:center;gap:8px;padding:6px 0;cursor:pointer"><input type="checkbox" data-cta="' + c.id + '"' + (c.isActive ? ' checked' : '') + '><span style="flex:1;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(c.title) + '</span><span class="tag mod" style="font-size:10px">' + c.type + '</span></label>'; }).join('');
+    var list = live.ctas.length
+      ? live.ctas.map(function (c) { return '<label style="display:flex;align-items:center;gap:8px;padding:6px 0;cursor:pointer"><input type="checkbox" data-cta="' + c.id + '"' + (c.isActive ? ' checked' : '') + '><span style="flex:1;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(c.title) + '</span><span class="tag mod" style="font-size:10px">' + c.type + '</span><button data-delcta="' + c.id + '" title="O\'chirish" style="color:var(--rose);font-size:12px;padding:0 4px">✕</button></label>'; }).join('')
+      : '<div style="font-size:12px;color:var(--muted-l)">CTA yo\'q</div>';
+    el.innerHTML = list + '<button class="btn btn-outline btn-sm" id="addCta" style="width:100%;margin-top:8px">+ CTA qo\'shish</button>';
     el.querySelectorAll('[data-cta]').forEach(function (ck) { ck.onchange = function () { api('/admin/webinars/' + id + '/cta/' + ck.dataset.cta + '/active', { method: 'PATCH', body: JSON.stringify({ isActive: ck.checked }) }); }; });
+    el.querySelectorAll('[data-delcta]').forEach(function (b) { b.onclick = function (e) { e.preventDefault(); if (!confirm('CTA o\'chirilsinmi?')) return; api('/admin/webinars/' + id + '/cta/' + b.dataset.delcta, { method: 'DELETE' }).then(function () { reloadCtas(live, id); }).catch(function () {}); }; });
+    document.getElementById('addCta').onclick = function () { ctaModal(id, function () { reloadCtas(live, id); }); };
+  }
+  function reloadCtas(live, id) { api('/admin/webinars/' + id + '/cta').then(function (l) { live.ctas = l || []; renderCtaPanel(live, id); }).catch(function () {}); }
+  function ctaModal(id, onCreated) {
+    var ov = modal('<div class="modal-head"><h2>Yangi CTA</h2><button class="btn btn-ghost btn-sm" data-x>✕</button></div>' +
+      '<div class="modal-body"><div class="form-grid">' +
+      '<div><label class="label">Tugma matni</label><input class="input" id="cTitle" placeholder="Kursga yoziling — 50% chegirma"></div>' +
+      '<div><label class="label">Turi</label><select class="select" id="cType">' +
+        '<option value="lead">Lead — ariza (ism/telefon bazaga)</option>' +
+        '<option value="link">Havola — tashqi URL</option>' +
+        '<option value="deeplink">Ilova ichiga — deep link</option>' +
+        '<option value="form">Forma — qo\'shimcha maydonlar</option></select></div>' +
+      '<div id="cTargetWrap" class="hidden"><label class="label" id="cTargetLbl">URL</label><input class="input" id="cTarget"></div>' +
+      '<label style="display:flex;align-items:center;gap:8px;font-size:13px"><input type="checkbox" id="cActive" checked> Darhol yoqilsin (viewerда chiqadi)</label>' +
+      '<div id="cErr" style="color:var(--rose);font-size:12px"></div></div></div>' +
+      '<div class="modal-foot"><button class="btn btn-ghost" data-x>Bekor</button><button class="btn btn-primary" id="cSave">Yaratish</button></div>');
+    ov.querySelectorAll('[data-x]').forEach(function (b) { b.onclick = function () { ov.remove(); }; });
+    var typeSel = ov.querySelector('#cType');
+    function updTarget() { var t = typeSel.value, wrap = ov.querySelector('#cTargetWrap');
+      if (t === 'link') { wrap.classList.remove('hidden'); ov.querySelector('#cTargetLbl').textContent = 'Tashqi URL'; ov.querySelector('#cTarget').placeholder = 'https://…'; }
+      else if (t === 'deeplink') { wrap.classList.remove('hidden'); ov.querySelector('#cTargetLbl').textContent = 'Deep link yo\'li'; ov.querySelector('#cTarget').placeholder = 'myapp://course/123'; }
+      else wrap.classList.add('hidden'); }
+    typeSel.onchange = updTarget; updTarget();
+    ov.querySelector('#cSave').onclick = async function () {
+      var title = ov.querySelector('#cTitle').value.trim(); if (!title) { ov.querySelector('#cErr').textContent = 'Matn kiriting'; return; }
+      var type = typeSel.value, target = ov.querySelector('#cTarget').value.trim();
+      var body = { title: title, type: type, isActive: ov.querySelector('#cActive').checked };
+      if (type === 'link') body.targetUrl = target;
+      if (type === 'deeplink') body.deeplinkPath = target;
+      try { await api('/admin/webinars/' + id + '/cta', { method: 'POST', body: JSON.stringify(body) }); toast('CTA yaratildi'); ov.remove(); onCreated(); }
+      catch (e) { ov.querySelector('#cErr').textContent = e.message; }
+    };
   }
   function renderSlidePanel(live, id) {
     var el = document.getElementById('slidePanel'); if (!el) return;

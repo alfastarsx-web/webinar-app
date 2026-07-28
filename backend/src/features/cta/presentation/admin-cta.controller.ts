@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -34,5 +35,10 @@ export class AdminCtaController {
   @Patch(':ctaId/active')
   toggle(@Param('ctaId') ctaId: string, @Body() dto: ToggleCtaDto) {
     return this.cta.setActive(ctaId, dto.isActive);
+  }
+
+  @Delete(':ctaId')
+  remove(@Param('ctaId') ctaId: string) {
+    return this.cta.remove(ctaId);
   }
 }
