@@ -14,6 +14,7 @@
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;'); }
   function fmt(n) { return Math.round(Number(n || 0)).toLocaleString('ru-RU'); }
   function mins(s) { s = Number(s || 0); return Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'); }
+  function fmtDate(d) { if (!d) return '—'; var x = new Date(d); if (isNaN(x)) return '—'; return x.toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }); }
   function dt(iso) { return iso ? new Date(iso).toLocaleString('uz-UZ', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tashkent' }) : '—'; }
   function time(iso) { return new Date(iso).toLocaleTimeString('uz-UZ', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tashkent' }); }
   function toast(msg, theme) { var t = document.createElement('div'); t.className = 'toast ' + (theme || 'success'); t.textContent = msg; document.body.appendChild(t); setTimeout(function () { t.remove(); }, 3000); }
@@ -54,6 +55,7 @@
     if (!user) { app.innerHTML = '<div style="display:grid;place-items:center;height:100vh;color:#64748b">Yuklanmoqda…</div>'; return; }
     var m = r.match(/^\/webinars\/([^/]+)\/live$/);
     if (m) return renderShell('', LivePage(m[1]));
+    if (r === '/leads') return renderShell('leads', LeadsPage());
     if (r === '/users') return renderShell('users', UsersPage());
     if (r === '/settings') return renderShell('settings', SettingsPage());
     return renderShell('webinars', WebinarsPage());
@@ -89,7 +91,7 @@
   }
 
   // ---------- Shell ----------
-  var NAV = [ { id: 'webinars', label: 'Vebinarlar', path: '#/' }, { id: 'users', label: 'Foydalanuvchilar', path: '#/users' }, { id: 'settings', label: 'Sozlamalar', path: '#/settings' } ];
+  var NAV = [ { id: 'webinars', label: 'Vebinarlar', path: '#/' }, { id: 'leads', label: 'Lidlar', path: '#/leads' }, { id: 'users', label: 'Foydalanuvchilar', path: '#/users' }, { id: 'settings', label: 'Sozlamalar', path: '#/settings' } ];
   function renderShell(active, page) {
     var ini = (user.email || 'A').slice(0, 2).toUpperCase();
     app.innerHTML = '<div class="shell"><div class="sidebar">' +
@@ -219,6 +221,39 @@
     try { var res = await fetch(API + '/admin/webinars/' + id + '/report/' + kind + '?export=xlsx', { headers: { Authorization: 'Bearer ' + getA() } });
       if (!res.ok) throw new Error('xato'); var blob = await res.blob(); var u = URL.createObjectURL(blob); var a = document.createElement('a'); a.href = u; a.download = (kind === 'viewers' ? 'tomoshabinlar' : 'leadlar') + '.xlsx'; a.click(); URL.revokeObjectURL(u); }
     catch (e) { toast('Eksport xatosi', 'danger'); }
+  }
+
+  // ---------- Leads page (barcha vebinarlar bo'yicha lidlar) ----------
+  var LEAD_OPTS = ['new:Yangi', 'called:Qo\'ng\'iroq', 'won:Sotildi', 'lost:Rad etdi'];
+  function LeadsPage() {
+    return { title: 'Lidlar', mount: function (c) {
+      var all = [];
+      c.innerHTML = '<div class="card" style="padding:14px;margin-bottom:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">' +
+        '<input class="input" id="lq" placeholder="Ism, telefon yoki vebinar bo\'yicha qidirish…" style="flex:1;min-width:220px">' +
+        '<select class="select" id="lst" style="min-width:150px"><option value="">Barcha holatlar</option>' + LEAD_OPTS.map(function (o) { var p = o.split(':'); return '<option value="' + p[0] + '">' + p[1] + '</option>'; }).join('') + '</select>' +
+        '<button class="btn btn-outline btn-sm" id="lexp">⬇ Excel</button></div>' +
+        '<div id="ltbl"><div class="empty">Yuklanmoqda…</div></div>';
+      function draw() {
+        var q = (c.querySelector('#lq').value || '').trim().toLowerCase();
+        var st = c.querySelector('#lst').value;
+        var rows = all.filter(function (l) {
+          if (st && l.status !== st) return false;
+          if (!q) return true;
+          return ((l.name || '') + ' ' + (l.phone || '') + ' ' + (l.webinarTitle || '')).toLowerCase().indexOf(q) > -1;
+        });
+        c.querySelector('#ltbl').innerHTML = '<div class="card" style="overflow:auto"><table><thead><tr><th>Ism</th><th>Telefon</th><th>Vebinar</th><th>CTA</th><th>Vaqt</th><th>Efirdan</th><th>Holati</th></tr></thead><tbody>' +
+          (rows.length ? rows.map(function (l) { return '<tr><td>' + esc(l.name || '—') + '</td><td>' + esc(l.phone || '—') + '</td><td>' + esc(l.webinarTitle || '—') + '</td><td>' + esc(l.ctaTitle) + '</td><td style="white-space:nowrap">' + fmtDate(l.clickedAt) + '</td><td>' + (l.secondsSinceJoin != null ? mins(l.secondsSinceJoin) : '—') + '</td><td><select class="select" style="padding:4px 8px;font-size:12px" data-lead="' + l.id + '">' + LEAD_OPTS.map(function (o) { var p = o.split(':'); return '<option value="' + p[0] + '"' + (l.status === p[0] ? ' selected' : '') + '>' + p[1] + '</option>'; }).join('') + '</select></td></tr>'; }).join('') : '<tr><td colspan="7" class="empty">Lid yo\'q</td></tr>') + '</tbody></table></div>';
+        c.querySelectorAll('[data-lead]').forEach(function (s) { s.onchange = function () { var lead = all.filter(function (x) { return x.id === s.dataset.lead; })[0]; if (lead) lead.status = s.value; api('/admin/leads/' + s.dataset.lead, { method: 'PATCH', body: JSON.stringify({ status: s.value }) }).then(function () { toast('Yangilandi'); }); }; });
+      }
+      c.querySelector('#lq').oninput = draw;
+      c.querySelector('#lst').onchange = draw;
+      c.querySelector('#lexp').onclick = async function () {
+        try { var res = await fetch(API + '/admin/leads?export=xlsx', { headers: { Authorization: 'Bearer ' + getA() } });
+          if (!res.ok) throw new Error('xato'); var blob = await res.blob(); var u = URL.createObjectURL(blob); var a = document.createElement('a'); a.href = u; a.download = 'lidlar.xlsx'; a.click(); URL.revokeObjectURL(u); }
+        catch (e) { toast('Eksport xatosi', 'danger'); }
+      };
+      (async function () { try { all = await api('/admin/leads'); draw(); } catch (e) { c.querySelector('#ltbl').innerHTML = '<div class="empty">Xatolik yuz berdi</div>'; } })();
+    } };
   }
 
   // ---------- Users page ----------

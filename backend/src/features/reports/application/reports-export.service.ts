@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Workbook } from 'exceljs';
 import { LeadStatus } from '../../../common/enums';
-import { LeadRow, ReportsService, ViewerLogRow } from './reports.service';
+import { AllLeadRow, LeadRow, ReportsService, ViewerLogRow } from './reports.service';
 
 const LEAD_STATUS_UZ: Record<LeadStatus, string> = {
   [LeadStatus.New]: 'Yangi',
@@ -74,6 +74,36 @@ export class ReportsExportService {
         clickedAt: new Date(r.clickedAt).toLocaleString('uz-UZ'),
         sinceJoin: r.secondsSinceJoin != null ? fmtDuration(r.secondsSinceJoin) : '',
         slide: r.slideIndex != null ? r.slideIndex + 1 : '',
+        status: LEAD_STATUS_UZ[r.status] ?? r.status,
+        note: r.note ?? '',
+      }),
+    );
+    ws.getRow(1).font = { bold: true };
+    return Buffer.from(await wb.xlsx.writeBuffer());
+  }
+
+  async allLeadsXlsx(): Promise<Buffer> {
+    const rows = await this.reports.allLeads();
+    const wb = new Workbook();
+    const ws = wb.addWorksheet('Lidlar');
+    ws.columns = [
+      { header: 'Ism', key: 'name', width: 22 },
+      { header: 'Telefon', key: 'phone', width: 16 },
+      { header: 'Vebinar', key: 'webinar', width: 28 },
+      { header: 'CTA', key: 'cta', width: 24 },
+      { header: 'Bosilgan vaqt', key: 'clickedAt', width: 20 },
+      { header: 'Efirdan (daq)', key: 'sinceJoin', width: 14 },
+      { header: 'Holati', key: 'status', width: 18 },
+      { header: 'Izoh', key: 'note', width: 30 },
+    ];
+    rows.forEach((r: AllLeadRow) =>
+      ws.addRow({
+        name: r.name ?? '',
+        phone: r.phone ?? '',
+        webinar: r.webinarTitle,
+        cta: r.ctaTitle,
+        clickedAt: new Date(r.clickedAt).toLocaleString('uz-UZ'),
+        sinceJoin: r.secondsSinceJoin != null ? fmtDuration(r.secondsSinceJoin) : '',
         status: LEAD_STATUS_UZ[r.status] ?? r.status,
         note: r.note ?? '',
       }),
