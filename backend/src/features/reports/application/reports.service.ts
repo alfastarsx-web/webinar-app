@@ -22,6 +22,11 @@ export interface LeadRow {
   note: string | null;
 }
 
+export interface AllLeadRow extends LeadRow {
+  webinarId: string;
+  webinarTitle: string;
+}
+
 export interface ViewerLogRow {
   userId: string;
   name: string;
@@ -186,6 +191,35 @@ export class ReportsService {
       formData: c.formData,
       status: c.leadStatus,
       note: c.leadNote,
+    }));
+  }
+
+  // ---- Barcha vebinarlar bo'yicha lidlar (alohida "Lidlar" bo'limi) ----
+  async allLeads(): Promise<AllLeadRow[]> {
+    const clicks = await this.clicks.find({ order: { clickedAt: 'DESC' } });
+    if (!clicks.length) return [];
+    const ctaIds = [...new Set(clicks.map((c) => c.ctaId))];
+    const webinarIds = [...new Set(clicks.map((c) => c.webinarId))];
+    const [ctas, webinars] = await Promise.all([
+      this.ctas.find({ where: { id: In(ctaIds) } }),
+      this.webinars.find({ where: { id: In(webinarIds) } }),
+    ]);
+    const titleMap = new Map(ctas.map((c) => [c.id, c.title]));
+    const webMap = new Map(webinars.map((w) => [w.id, w.title]));
+
+    return clicks.map((c) => ({
+      id: c.id,
+      name: c.userName,
+      phone: c.userPhone,
+      ctaTitle: titleMap.get(c.ctaId) ?? '—',
+      clickedAt: c.clickedAt,
+      secondsSinceJoin: c.secondsSinceJoin,
+      slideIndex: c.slideIndexAtClick,
+      formData: c.formData,
+      status: c.leadStatus,
+      note: c.leadNote,
+      webinarId: c.webinarId,
+      webinarTitle: webMap.get(c.webinarId) ?? '—',
     }));
   }
 

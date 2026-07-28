@@ -46,6 +46,15 @@ export class ReportsController {
     res.json(await this.reports.leads(id));
   }
 
+  @Get('leads')
+  async allLeads(@Query('export') exp: string, @Res() res: Response) {
+    if (exp === 'xlsx') {
+      const buf = await this.exporter.allLeadsXlsx();
+      return this.sendXlsx(res, buf, 'lidlar.xlsx');
+    }
+    res.json(await this.reports.allLeads());
+  }
+
   @Patch('leads/:leadId')
   updateLead(@Param('leadId') leadId: string, @Body() dto: UpdateLeadDto) {
     return this.reports.updateLead(leadId, dto.status, dto.note);
