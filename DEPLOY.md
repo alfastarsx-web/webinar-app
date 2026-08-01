@@ -12,7 +12,7 @@ API'ni ham beradi, `pm2` bilan boshqariladi, `main`ga push'da GitHub Actions orq
 ## Deploy — office.myteacher.uz uslubi (tavsiya)
 
 ### Server talablari (bir marta)
-Node 20+, PostgreSQL, Redis, **poppler-utils** (PDF→rasm), `pm2`. Postgres'da `webinar` bazasi/foydalanuvchisi.
+Node 20+, PostgreSQL, Redis, `pm2`. Postgres'da `webinar` bazasi/foydalanuvchisi. (PDF→rasm konvertatsiya mupdf WASM orqali — hech qanday tizim paketi kerak emas.)
 
 ```bash
 # repo

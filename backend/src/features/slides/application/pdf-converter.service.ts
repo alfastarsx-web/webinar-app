@@ -1,8 +1,4 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { spawn } from 'child_process';
-import { promises as fs } from 'fs';
-import { join } from 'path';
-import { tmpdir } from 'os';
 // sharp CommonJS modul (`export = sharp`). tsconfig'da esModuleInterop yo'q, shuning
 // uchun `import sharp from 'sharp'` runtime'da `sharp_1.default` (undefined) bo'lib
 // "is not a function" xatosini beradi. TS CommonJS import sintaksisi to'g'ri ishlaydi.
@@ -17,75 +13,81 @@ export interface ConvertedPage {
 
 /**
  * PDF sahifalarini WebP rasmga aylantiradi (TZ 2.3.2): kamida 1280px kenglik.
- * poppler-utils `pdftoppm` orqali PNG render qilinadi, so'ng sharp WebP'ga o'giradi.
- * Brauzerda PDF render qilinmaydi (mobil qurilmalarda sekin/beqaror — TZ 2.3.2).
+ * Render mupdf (WASM) orqali — tashqi tizim paketi (poppler) KERAK EMAS, hammasi
+ * node_modules ichida keladi. So'ng sharp WebP'ga o'giradi.
  *
- * Deploy talabi: serverda `poppler-utils` o'rnatilgan bo'lishi kerak
- * (apt-get install poppler-utils / brew install poppler).
+ * Brauzerda PDF render qilinmaydi (mobil qurilmalarda sekin/beqaror — TZ 2.3.2).
  */
 @Injectable()
 export class PdfConverterService {
   private readonly logger = new Logger('PdfConverter');
   private readonly targetWidth = 1280;
 
-  async isAvailable(): Promise<boolean> {
-    return new Promise((resolve) => {
-      const p = spawn('pdftoppm', ['-v']);
-      p.on('error', () => resolve(false));
-      p.on('close', () => resolve(true));
-    });
+  // mupdf ESM-only. tsconfig `module: commonjs` bo'lgani uchun oddiy `import()` ni
+  // TS `require()` ga aylantiradi va ERR_REQUIRE_ESM beradi. Function konstruktori
+  // orqali chaqirsak, TS uni o'zgartirmaydi va runtime'da haqiqiy dinamik import bo'ladi.
+  // (Type sifatida `any` — tsconfig moduleResolution mupdf `exports` type'larini
+  // o'qimaydi, ammo modul runtime'da dinamik yuklanadi.)
+  private mupdf: Promise<any> | null = null;
+
+  private loadMupdf(): Promise<any> {
+    if (!this.mupdf) {
+      const dynamicImport = new Function('m', 'return import(m)') as (
+        m: string,
+      ) => Promise<any>;
+      this.mupdf = dynamicImport('mupdf');
+    }
+    return this.mupdf;
   }
 
   /** PDF buffer → WebP sahifalar. Xatolik bo'lsa Error tashlaydi. */
   async convert(pdf: Buffer): Promise<ConvertedPage[]> {
-    const work = await fs.mkdtemp(join(tmpdir(), 'webinar-pdf-'));
-    const pdfPath = join(work, 'source.pdf');
-    const prefix = join(work, 'page');
-
+    const mupdf = await this.loadMupdf();
+    const doc = mupdf.Document.openDocument(pdf, 'application/pdf');
     try {
-      await fs.writeFile(pdfPath, pdf);
-      await this.renderToPng(pdfPath, prefix);
-
-      const files = (await fs.readdir(work))
-        .filter((f) => f.startsWith('page') && f.endsWith('.png'))
-        .sort((a, b) => this.pageNum(a) - this.pageNum(b));
-
+      const count = doc.countPages();
       const pages: ConvertedPage[] = [];
-      for (let i = 0; i < files.length; i++) {
-        const raw = await fs.readFile(join(work, files[i]));
-        const img = sharp(raw).resize({ width: this.targetWidth, withoutEnlargement: false });
-        const buffer = await img.webp({ quality: 82 }).toBuffer();
-        const meta = await sharp(buffer).metadata();
-        pages.push({
-          pageNumber: i + 1,
-          buffer,
-          width: meta.width ?? this.targetWidth,
-          height: meta.height ?? 0,
-        });
+
+      for (let i = 0; i < count; i++) {
+        const page = doc.loadPage(i);
+        try {
+          const bounds = page.getBounds(); // [x0, y0, x1, y1] (punkt)
+          const widthPts = bounds[2] - bounds[0];
+          const scale = widthPts > 0 ? this.targetWidth / widthPts : 1;
+
+          const pixmap = page.toPixmap(
+            mupdf.Matrix.scale(scale, scale),
+            mupdf.ColorSpace.DeviceRGB,
+            false,
+          );
+          let png: Uint8Array;
+          try {
+            png = pixmap.asPNG();
+          } finally {
+            pixmap.destroy();
+          }
+
+          const webp = await sharp(Buffer.from(png))
+            .resize({ width: this.targetWidth, withoutEnlargement: false })
+            .webp({ quality: 82 })
+            .toBuffer();
+          const meta = await sharp(webp).metadata();
+
+          pages.push({
+            pageNumber: i + 1,
+            buffer: webp,
+            width: meta.width ?? this.targetWidth,
+            height: meta.height ?? 0,
+          });
+        } finally {
+          page.destroy();
+        }
       }
+
+      if (pages.length === 0) throw new Error('PDF sahifasi topilmadi');
       return pages;
     } finally {
-      await fs.rm(work, { recursive: true, force: true }).catch(() => {});
+      doc.destroy();
     }
-  }
-
-  private renderToPng(pdfPath: string, prefix: string): Promise<void> {
-    return new Promise((resolve, reject) => {
-      // -r 150 DPI, -png, kenglikni keyin sharp bilan aniqlaymiz
-      const p = spawn('pdftoppm', ['-png', '-r', '150', pdfPath, prefix]);
-      let stderr = '';
-      p.stderr.on('data', (d) => (stderr += d.toString()));
-      p.on('error', (e) =>
-        reject(new Error(`pdftoppm ishga tushmadi (poppler-utils o'rnatilganmi?): ${e.message}`)),
-      );
-      p.on('close', (code) =>
-        code === 0 ? resolve() : reject(new Error(`pdftoppm xato (${code}): ${stderr}`)),
-      );
-    });
-  }
-
-  private pageNum(filename: string): number {
-    const m = filename.match(/(\d+)\.png$/);
-    return m ? parseInt(m[1], 10) : 0;
   }
 }
