@@ -86,6 +86,25 @@ export class SlidesService {
         pageCount: converted.length,
         processedPages: converted.length,
       });
+
+      // Deck tayyor bo'lgach avtomatik faollashtiramiz — agar vebinarda hali faol
+      // prezentatsiya bo'lmasa. Aks holda slaydlar hech qachon ko'rinmaydi:
+      // viewer `activeDeckId` ga qaraydi, admin esa slayd bosishda deckId yubormaydi.
+      const webinar = await this.webinars.findOne({ where: { id: deck.webinarId } });
+      if (webinar && !webinar.activeDeckId) {
+        webinar.activeDeckId = deck.id;
+        webinar.currentSlideIndex = 0;
+        await this.webinars.save(webinar);
+        // 'slide:change' — viewer aynan shu eventni eshitadi (onSlide).
+        this.bus.toWebinar(deck.webinarId, 'slide:change', {
+          slideIndex: 0,
+          deckId: deck.id,
+          imageUrl: this.storage.publicUrl(
+            `webinars/${deck.webinarId}/decks/${deck.id}/page-1.webp`,
+          ),
+        });
+      }
+
       this.bus.toAdmins(deck.webinarId, 'deck:ready', { deckId: deck.id, pageCount: converted.length });
     } catch (e) {
       this.logger.error(`Konvertatsiya xatosi (${deckId}): ${(e as Error).message}`);

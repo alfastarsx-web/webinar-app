@@ -307,7 +307,7 @@
         var r = await Promise.all([ api('/admin/webinars/' + id + '/chat/messages').catch(function () { return { items: [], pinned: null }; }), api('/admin/webinars/' + id + '/cta').catch(function () { return []; }), api('/admin/webinars/' + id + '/decks').catch(function () { return []; }) ]);
         live.messages = r[0].items || []; live.pinned = r[0].pinned || null; live.ctas = r[1] || []; live.decks = r[2] || [];
         var ready = (live.decks || []).filter(function (d) { return d.id === live.webinar.activeDeckId; })[0] || (live.decks || []).filter(function (d) { return d.processingStatus === 'ready'; })[0];
-        if (ready) { var full = await api('/admin/webinars/' + id + '/decks/' + ready.id).catch(function () { return null; }); if (full) live.slides = full.pages || []; }
+        if (ready) { live.deckId = ready.id; var full = await api('/admin/webinars/' + id + '/decks/' + ready.id).catch(function () { return null; }); if (full) live.slides = full.pages || []; }
         drawLive(c, live, id);
         connectLive(live, id);
       } catch (e) { c.innerHTML = '<div class="empty" style="color:var(--rose)">' + esc(e.message) + '</div>'; }
@@ -425,7 +425,7 @@
     document.getElementById('pdfBtn').onclick = function () { document.getElementById('pdfInp').click(); };
     document.getElementById('pdfInp').onchange = async function (e) { var f = e.target.files[0]; if (!f) return; var fd = new FormData(); fd.append('file', f); toast('Yuklanmoqda…'); await api('/admin/webinars/' + id + '/decks', { method: 'POST', body: fd }).catch(function () {}); };
   }
-  function goSlide(live, id, idx) { idx = Math.max(0, Math.min(idx, live.slides.length - 1)); live.slideIndex = idx; api('/admin/webinars/' + id + '/slide', { method: 'POST', body: JSON.stringify({ slideIndex: idx }) }); updateSlidePreview(live); }
+  function goSlide(live, id, idx) { idx = Math.max(0, Math.min(idx, live.slides.length - 1)); live.slideIndex = idx; var body = { slideIndex: idx }; if (live.deckId) body.deckId = live.deckId; api('/admin/webinars/' + id + '/slide', { method: 'POST', body: JSON.stringify(body) }); updateSlidePreview(live); }
   function updateSlidePreview(live) { var img = document.getElementById('slideImg'), num = document.getElementById('sNum'); if (img && live.slides[live.slideIndex]) img.src = cdn(live.slides[live.slideIndex].imageUrl); if (num) num.textContent = (live.slideIndex + 1) + ' / ' + live.slides.length; }
   function cdn(u) { return u && u.indexOf('http') === 0 ? u : (u || ''); }
   function updateLiveStats(live) {

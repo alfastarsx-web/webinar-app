@@ -3,7 +3,10 @@ import { spawn } from 'child_process';
 import { promises as fs } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
-import sharp from 'sharp';
+// sharp CommonJS modul (`export = sharp`). tsconfig'da esModuleInterop yo'q, shuning
+// uchun `import sharp from 'sharp'` runtime'da `sharp_1.default` (undefined) bo'lib
+// "is not a function" xatosini beradi. TS CommonJS import sintaksisi to'g'ri ishlaydi.
+import sharp = require('sharp');
 
 export interface ConvertedPage {
   pageNumber: number;
