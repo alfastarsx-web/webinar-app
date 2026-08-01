@@ -45,7 +45,7 @@ aiteacher konventsiyasi: `src/core/<feature>/{*.controller.ts, *.service.ts, dto
 - **Admin** (`/api/admin/webinars/...`) — `@Roles(UserRole.ADMIN)`.
 
 ### Qayta ishlatiladigan infratuzilma
-- Slayd rasmlari → `uploads/webinar/...`, `/public` orqali (ServeStatic). **Serverda `poppler-utils` shart.**
+- Slayd rasmlari → `uploads/webinar/...`, `/public` orqali (ServeStatic). PDF→rasm mupdf WASM orqali (tizim paketi kerak emas).
 - Swagger `/docs`ga avtomatik qo'shiladi (aiteacher CLI plugin).
 - `app.module.ts`ga `WebinarModule` bitta qator.
 
