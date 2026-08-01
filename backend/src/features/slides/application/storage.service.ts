@@ -5,7 +5,7 @@ import { env } from '../../../config/env';
 
 /**
  * Lokal fayl xotirasi (TZ 4.2 muqobili: server disk + CDN).
- * Fayllar STORAGE_LOCAL_DIR ostida saqlanadi, main.ts /static orqali xizmat qiladi.
+ * Fayllar STORAGE_LOCAL_DIR ostida saqlanadi, main.ts /public orqali xizmat qiladi.
  * S3 driver keyinchalik shu interfeys ortidan qo'shilishi mumkin.
  */
 @Injectable()
@@ -29,7 +29,7 @@ export class StorageService {
     return join(this.root, relPath);
   }
 
-  /** Public URL — /static prefiksi bilan (main.ts useStaticAssets). */
+  /** Public URL — /public prefiksi bilan (main.ts useStaticAssets). */
   publicUrl(relPath: string): string {
     return `${env.storage.publicUrl.replace(/\/$/, '')}/${relPath.replace(/^\//, '')}`;
   }

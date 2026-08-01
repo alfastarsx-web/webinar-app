@@ -75,7 +75,7 @@ async function bootstrap(): Promise<void> {
 
   // Lokal fayl xotirasi (slayd rasmlari, spiker rasmlari) uchun statik xizmat
   if (env.storage.driver === 'local') {
-    app.useStaticAssets(join(process.cwd(), env.storage.localDir), { prefix: '/static/' });
+    app.useStaticAssets(join(process.cwd(), env.storage.localDir), { prefix: '/public/' });
   }
 
   // Frontend'lar (toza HTML/CSS/JS) bitta servisdan beriladi:

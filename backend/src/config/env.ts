@@ -55,7 +55,7 @@ export const env = {
   storage: {
     driver: process.env.STORAGE_DRIVER ?? 'local',
     localDir: process.env.STORAGE_LOCAL_DIR ?? 'storage',
-    publicUrl: process.env.STORAGE_PUBLIC_URL ?? 'http://localhost:4100/static',
+    publicUrl: process.env.STORAGE_PUBLIC_URL ?? 'http://localhost:4100/public',
   },
 };
 
