@@ -21,10 +21,12 @@
     slides: [],
     blocked: false,
     ctaDone: {},
+    wheel: null, // { enabled, opensAt, segments, alreadySpun, result }
   };
 
   var socket = null;
   var heartbeatTimer = null;
+  var wheelTimer = null;
   var demoTimers = [];
   var atBottom = true;
   var newCount = 0;
@@ -100,12 +102,14 @@
       api('/webinars/' + ex.webinarId + '/messages').catch(function () { return { items: [], pinned: null }; }),
       api('/webinars/' + ex.webinarId + '/cta').catch(function () { return []; }),
       api('/webinars/' + ex.webinarId + '/slides').catch(function () { return { pages: [] }; }),
+      api('/webinars/' + ex.webinarId + '/wheel').catch(function () { return null; }),
     ]);
     state.webinar = results[0];
     state.messages = results[1].items || [];
     state.pinned = results[1].pinned || null;
     state.ctas = results[2] || [];
     state.slides = (results[3] && results[3].pages) || [];
+    state.wheel = results[4];
     state.mode = 'connecting';
     connect(ex.webinarId);
     applyScreen();
@@ -137,6 +141,7 @@
     socket.on('webinar:status', function (d) { if (state.webinar) { state.webinar.status = d.status; applyScreen(); render(); } });
     socket.on('slide:change', function (d) { onSlide(d); });
     socket.on('cta:update', function (d) { state.ctas = d.activeCtas || []; renderCta(); });
+    socket.on('wheel:update', function (d) { if (!state.wheel) state.wheel = {}; state.wheel.enabled = d.enabled; state.wheel.opensAt = d.opensAt; state.wheel.segments = d.segments; renderWheel(); });
     socket.on('user:blocked', function () { state.blocked = true; renderInput(); });
     if (heartbeatTimer) clearInterval(heartbeatTimer);
     heartbeatTimer = setInterval(function () { if (socket && socket.connected) socket.emit('heartbeat'); }, 20000);
@@ -276,11 +281,12 @@
       '<div class="title-block"><h1>' + esc(w.title) + '</h1>' +
         (w.speakerName ? '<p class="speaker">Spiker: <b>' + esc(w.speakerName) + '</b>' + (w.speakerTitle ? ', ' + esc(w.speakerTitle) : '') + '</p>' : '') +
         '<p class="viewers-line" id="vline"></p></div>' +
+      '<div class="wheel-block" id="wheelBlock"></div>' +
       '<div class="cta-block" id="cta"></div>' +
       '<div class="chat"><div class="chat-head">💬 Jonli chat</div><div id="pinnedWrap"></div>' +
         '<div class="chat-scroll"><div class="chat-list" id="chatList"></div></div>' +
         '<div class="inputbar" id="inputbar"></div></div>';
-    renderContent(); renderCta(); renderPinned(); renderChatList(); renderInput(); updateViewers();
+    renderContent(); renderCta(); renderWheel(); renderPinned(); renderChatList(); renderInput(); updateViewers();
     var list = $('#chatList');
     list.addEventListener('scroll', function () {
       var dist = list.scrollHeight - list.scrollTop - list.clientHeight;
@@ -327,6 +333,152 @@
       if (!done) b.onclick = function () { clickCta(cta); };
       box.appendChild(b);
     });
+  }
+
+  // ---------- Omad barabani (prize wheel) ----------
+  function fmtCountdown(ms) {
+    var t = Math.max(0, Math.floor(ms / 1000));
+    var m = Math.floor(t / 60), s = t % 60;
+    return (m < 100 ? String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0');
+  }
+  function renderWheel() {
+    var box = $('#wheelBlock'); if (!box) return;
+    if (wheelTimer) { clearInterval(wheelTimer); wheelTimer = null; }
+    var w = state.wheel;
+    if (!w || !w.enabled || !(w.segments && w.segments.length > 1)) { box.innerHTML = ''; return; }
+    var opensMs = w.opensAt ? new Date(w.opensAt).getTime() : 0;
+    var spun = w.alreadySpun;
+
+    function paint() {
+      if (!document.body.contains(box)) { if (wheelTimer) { clearInterval(wheelTimer); wheelTimer = null; } return; }
+      var now = Date.now();
+      var locked = opensMs && now < opensMs;
+      var label, sub, cls = 'wheel-btn';
+      if (spun) {
+        var won = w.result && w.result.won;
+        cls += ' done';
+        label = won ? 'Siz yutdingiz: ' + esc(w.result.prizeTitle) : 'Siz ishtirok etdingiz';
+        sub = won ? '🎉 Tabriklaymiz!' : 'Keyingi barabanda omad tilaymiz';
+      } else if (locked) {
+        label = 'Omad barabani';
+        sub = 'Ochilishiga ' + fmtCountdown(opensMs - now) + ' qoldi';
+      } else {
+        label = 'Barabanni aylantirish';
+        sub = 'Sovrinni yutib oling! 🎁';
+      }
+      box.innerHTML = '<button class="' + cls + (locked && !spun ? ' locked' : '') + '" id="wheelBtn">' +
+        '<span class="wheel-sticker">🎡</span>' +
+        '<span class="wheel-txt"><span class="wheel-main">' + label + '</span><span class="wheel-sub">' + sub + '</span></span>' +
+        (!spun && !locked ? '<span class="wheel-go">▶</span>' : '') + '</button>';
+      var btn = $('#wheelBtn');
+      if (btn && !spun && !locked) btn.onclick = openWheelModal;
+    }
+    paint();
+    if (opensMs && Date.now() < opensMs && !spun) {
+      wheelTimer = setInterval(function () {
+        if (Date.now() >= opensMs) { clearInterval(wheelTimer); wheelTimer = null; }
+        paint();
+      }, 1000);
+    }
+  }
+
+  function openWheelModal() {
+    var w = state.wheel; if (!w || !w.segments) return;
+    var segs = w.segments;
+    var ov = document.createElement('div');
+    ov.className = 'wheel-modal';
+    ov.innerHTML =
+      '<div class="wheel-card glass">' +
+      '<button class="wheel-close" id="wClose">✕</button>' +
+      '<h2 class="wheel-title">🎡 Omad barabani</h2>' +
+      '<div class="wheel-stage"><div class="wheel-pointer"></div><canvas id="wheelCanvas" width="560" height="560"></canvas></div>' +
+      '<div class="wheel-result" id="wheelResult"></div>' +
+      '<button class="wheel-spin-btn" id="wSpin">AYLANTIRISH</button>' +
+      '</div>';
+    document.body.appendChild(ov);
+    var canvas = ov.querySelector('#wheelCanvas');
+    var ctx = canvas.getContext('2d');
+    var rotation = -Math.PI / 2; // pointer tepada (12 soat)
+    drawWheel(ctx, segs, rotation);
+    ov.querySelector('#wClose').onclick = function () { ov.remove(); };
+    var spinBtn = ov.querySelector('#wSpin');
+    var spinning = false;
+    spinBtn.onclick = function () {
+      if (spinning) return; spinning = true;
+      spinBtn.disabled = true; spinBtn.textContent = 'Aylanmoqda…';
+      api('/webinars/' + state.webinar.id + '/wheel/spin', { method: 'POST', body: '{}' })
+        .then(function (res) {
+          animateToIndex(ctx, segs, rotation, res.prizeIndex, function () {
+            var r = ov.querySelector('#wheelResult');
+            r.className = 'wheel-result show ' + (res.won ? 'win' : 'lose');
+            r.textContent = res.message;
+            spinBtn.textContent = 'Yopish'; spinBtn.disabled = false;
+            spinBtn.onclick = function () { ov.remove(); };
+            state.wheel.alreadySpun = true;
+            state.wheel.result = { won: res.won, prizeTitle: res.prizeTitle, prizeIndex: res.prizeIndex };
+            renderWheel();
+          });
+        })
+        .catch(function (e) {
+          spinning = false; spinBtn.disabled = false; spinBtn.textContent = 'AYLANTIRISH';
+          var r = ov.querySelector('#wheelResult'); r.className = 'wheel-result show lose'; r.textContent = e.message || 'Xatolik';
+        });
+    };
+  }
+
+  function drawWheel(ctx, segs, rotation) {
+    var n = segs.length, cx = 280, cy = 280, R = 264;
+    var arc = (Math.PI * 2) / n;
+    ctx.clearRect(0, 0, 560, 560);
+    for (var i = 0; i < n; i++) {
+      var a0 = rotation + i * arc, a1 = a0 + arc;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R, a0, a1); ctx.closePath();
+      ctx.fillStyle = segs[i].color || '#7c6cff'; ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 3; ctx.stroke();
+      // matn
+      ctx.save();
+      ctx.translate(cx, cy); ctx.rotate(a0 + arc / 2);
+      ctx.textAlign = 'right'; ctx.fillStyle = '#fff';
+      ctx.font = '600 ' + (n > 8 ? 15 : 18) + 'px -apple-system,Segoe UI,Roboto,sans-serif';
+      ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 3;
+      var label = segs[i].title; if (label.length > 18) label = label.slice(0, 17) + '…';
+      ctx.fillText(label, R - 18, 6);
+      ctx.restore();
+    }
+    // markaz
+    ctx.beginPath(); ctx.arc(cx, cy, 34, 0, Math.PI * 2);
+    ctx.fillStyle = '#fff'; ctx.fill();
+    ctx.strokeStyle = 'rgba(15,23,42,0.12)'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.font = '22px serif'; ctx.textAlign = 'center'; ctx.shadowBlur = 0; ctx.fillStyle = '#1e293b';
+    ctx.fillText('🎯', cx, cy + 8);
+  }
+
+  function animateToIndex(ctx, segs, startRot, index, done) {
+    var n = segs.length, arc = (Math.PI * 2) / n;
+    // Pointer tepada (-90°). index sektori markazi pointerga to'g'ri kelishi uchun:
+    var targetCenter = -Math.PI / 2; // pointer burchagi
+    // sektor i markazi = rotation + (i+0.5)*arc. Buni targetCenter ga tenglaymiz.
+    var desired = targetCenter - (index + 0.5) * arc;
+    var turns = 6; // to'liq aylanishlar
+    var end = desired - turns * Math.PI * 2;
+    var start = startRot;
+    var total = start - end; // musbat
+    var dur = 4200, t0 = Date.now(), finished = false;
+    function finalize() {
+      if (finished) return; finished = true;
+      drawWheel(ctx, segs, end); // aniq yakuniy holat
+      done();
+    }
+    function frame() {
+      if (finished) return;
+      var p = Math.min(1, (Date.now() - t0) / dur);
+      var eased = 1 - Math.pow(1 - p, 3); // easeOutCubic
+      drawWheel(ctx, segs, start - total * eased);
+      if (p < 1) requestAnimationFrame(frame); else finalize();
+    }
+    requestAnimationFrame(frame);
+    // Kafolat: rAF fonda to'xtasa ham (mobil/tab hidden) natija ko'rsatilsin.
+    setTimeout(finalize, dur + 200);
   }
 
   function renderPinned() {

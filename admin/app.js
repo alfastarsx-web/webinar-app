@@ -298,14 +298,14 @@
 
   // ---------- Live page ----------
   function LivePage(id) {
-    var live = { webinar: null, messages: [], pinned: null, stats: null, ctas: [], slides: [], slideIndex: 0, socket: null };
+    var live = { webinar: null, messages: [], pinned: null, stats: null, ctas: [], slides: [], slideIndex: 0, socket: null, wheel: null };
     return { title: 'Jonli boshqaruv', mount: async function (c) {
       c.innerHTML = '<div class="empty">Yuklanmoqda…</div>';
       try {
         live.webinar = await api('/admin/webinars/' + id);
         live.slideIndex = live.webinar.currentSlideIndex || 0;
-        var r = await Promise.all([ api('/admin/webinars/' + id + '/chat/messages').catch(function () { return { items: [], pinned: null }; }), api('/admin/webinars/' + id + '/cta').catch(function () { return []; }), api('/admin/webinars/' + id + '/decks').catch(function () { return []; }) ]);
-        live.messages = r[0].items || []; live.pinned = r[0].pinned || null; live.ctas = r[1] || []; live.decks = r[2] || [];
+        var r = await Promise.all([ api('/admin/webinars/' + id + '/chat/messages').catch(function () { return { items: [], pinned: null }; }), api('/admin/webinars/' + id + '/cta').catch(function () { return []; }), api('/admin/webinars/' + id + '/decks').catch(function () { return []; }), api('/admin/webinars/' + id + '/wheel').catch(function () { return null; }) ]);
+        live.messages = r[0].items || []; live.pinned = r[0].pinned || null; live.ctas = r[1] || []; live.decks = r[2] || []; live.wheel = r[3];
         var ready = (live.decks || []).filter(function (d) { return d.id === live.webinar.activeDeckId; })[0] || (live.decks || []).filter(function (d) { return d.processingStatus === 'ready'; })[0];
         if (ready) { live.deckId = ready.id; var full = await api('/admin/webinars/' + id + '/decks/' + ready.id).catch(function () { return null; }); if (full) live.slides = full.pages || []; }
         drawLive(c, live, id);
@@ -323,6 +323,7 @@
     s.on('admin:stats', function (st) { live.stats = st; updateLiveStats(live); });
     s.on('viewers:update', function (v) { live.stats = Object.assign(live.stats || {}, v); updateLiveStats(live); });
     s.on('slide:change', function (d) { live.slideIndex = d.slideIndex; updateSlidePreview(live); });
+    s.on('wheel:winner', function (d) { if (live.wheel) { live.wheel.spins = (live.wheel.spins || 0) + 1; if (d.won) live.wheel.winners = (live.wheel.winners || 0) + 1; renderWheelPanel(live, id); } if (d.won) toast('🎉 ' + (d.name || 'Kimdir') + ' yutdi: ' + d.prizeTitle); });
   }
 
   function drawLive(c, live, id) {
@@ -335,6 +336,7 @@
         '<div class="lcard"><div class="h">Ko\'rinish</div><div class="seg c3" id="viewSeg">' + seg(['video:Video', 'slide:Slayd', 'split:Split'], w.viewMode) + '</div></div>' +
         '<div class="lcard"><div class="h">Tomoshabinlar soni</div><div style="display:flex;gap:8px"><input class="input" id="extra" type="number" value="' + (w.viewersExtra || 0) + '"><button class="btn btn-primary" id="extraSave">Saqlash</button></div><div style="font-size:11px;color:var(--muted-l);margin-top:8px">Ko\'rinadigan = real + qo\'shimcha</div></div>' +
         '<div class="lcard"><div class="h">CTA tugmalari</div><div id="ctaPanel"></div></div>' +
+        '<div class="lcard"><div class="h">🎡 Omad barabani</div><div id="wheelPanel"></div></div>' +
         '<div class="lcard"><div class="h">Chat rejimi</div><div class="seg c2" id="chatSeg">' + seg(['open:Ochiq', 'slow:Sekin', 'readonly:Faqat o\'qish', 'disabled:O\'chiq'], w.chatMode) + '</div></div>' +
       '</div>' +
       '<div class="chat-col"><div class="ch"><span>Jonli chat</span><span id="msgCount" style="font-size:12px;color:var(--muted-l)">' + live.messages.length + ' xabar</span></div><div class="cl" id="liveChat"></div>' +
@@ -349,7 +351,7 @@
     document.getElementById('extraSave').onclick = function () { var n = Number(document.getElementById('extra').value) || 0; api('/admin/webinars/' + id, { method: 'PATCH', body: JSON.stringify({ viewersExtra: n }) }); toast('Saqlandi'); };
     document.getElementById('modSend').onclick = doModSend; document.getElementById('modMsg').addEventListener('keydown', function (e) { if (e.key === 'Enter') doModSend(); });
     function doModSend() { var inp = document.getElementById('modMsg'); var t = inp.value.trim(); if (!t) return; var ann = document.getElementById('annCk').checked; api('/admin/webinars/' + id + '/chat/' + (ann ? 'announce' : 'messages'), { method: 'POST', body: JSON.stringify({ text: t }) }); inp.value = ''; }
-    redrawLiveChat(live); renderCtaPanel(live, id); renderSlidePanel(live, id); updateLiveStats(live);
+    redrawLiveChat(live); renderCtaPanel(live, id); renderWheelPanel(live, id); renderSlidePanel(live, id); updateLiveStats(live);
     function seg(opts, cur) { return opts.map(function (o) { var p = o.split(':'); return '<button data-v="' + p[0] + '" class="' + (cur === p[0] ? 'on' : '') + '">' + p[1] + '</button>'; }).join(''); }
     function setSeg(pid, b) { document.getElementById(pid).querySelectorAll('button').forEach(function (x) { x.classList.remove('on'); }); b.classList.add('on'); }
   }
@@ -380,6 +382,62 @@
     el.querySelectorAll('[data-cta]').forEach(function (ck) { ck.onchange = function () { api('/admin/webinars/' + id + '/cta/' + ck.dataset.cta + '/active', { method: 'PATCH', body: JSON.stringify({ isActive: ck.checked }) }); }; });
     el.querySelectorAll('[data-delcta]').forEach(function (b) { b.onclick = function (e) { e.preventDefault(); if (!confirm('CTA o\'chirilsinmi?')) return; api('/admin/webinars/' + id + '/cta/' + b.dataset.delcta, { method: 'DELETE' }).then(function () { reloadCtas(live, id); }).catch(function () {}); }; });
     document.getElementById('addCta').onclick = function () { ctaModal(id, function () { reloadCtas(live, id); }); };
+  }
+
+  // ---- Omad barabani (prize wheel) ----
+  function toLocalInput(iso) { if (!iso) return ''; var d = new Date(iso); if (isNaN(d)) return ''; var off = d.getTimezoneOffset() * 60000; return new Date(d.getTime() - off).toISOString().slice(0, 16); }
+  function reloadWheel(live, id) { return api('/admin/webinars/' + id + '/wheel').then(function (w) { live.wheel = w; renderWheelPanel(live, id); }).catch(function () {}); }
+  function renderWheelPanel(live, id) {
+    var el = document.getElementById('wheelPanel'); if (!el) return;
+    var w = live.wheel || { enabled: false, opensAt: null, prizes: [], winners: 0 };
+    var prizes = (w.prizes || []).map(function (p) {
+      var limit = p.quantityLimit != null ? (p.wonCount + '/' + p.quantityLimit) : String(p.wonCount);
+      return '<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)">' +
+        '<span style="width:12px;height:12px;border-radius:3px;flex-shrink:0;background:' + (p.color || '#7c6cff') + '"></span>' +
+        '<span style="flex:1;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap' + (p.isActive ? '' : ';opacity:.45') + '">' + esc(p.title) + '</span>' +
+        '<span class="tag mod" style="font-size:10px" title="Shu sovrin ochilishi uchun kerakli o\'quvchi soni">≥' + p.minViewers + '</span>' +
+        '<span class="tag" style="font-size:10px;background:var(--soft);color:var(--muted)" title="Nisbiy ehtimol">×' + p.weight + '</span>' +
+        '<span style="font-size:10px;color:var(--muted-l)" title="Yutilgan / limit">' + limit + '</span>' +
+        '<button data-editp="' + p.id + '" title="Tahrirlash" style="font-size:12px;padding:0 3px">✎</button>' +
+        '<button data-delp="' + p.id + '" title="O\'chirish" style="color:var(--rose);font-size:12px;padding:0 3px">✕</button></div>';
+    }).join('') || '<div style="font-size:12px;color:var(--muted-l)">Sovrin yo\'q</div>';
+    el.innerHTML =
+      '<label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;margin-bottom:8px;cursor:pointer"><input type="checkbox" id="wEnabled"' + (w.enabled ? ' checked' : '') + '> Barabanni yoqish</label>' +
+      '<div style="font-size:11px;color:var(--muted);margin-bottom:4px">Ochilish vaqti (countdown shu vaqtga sanaydi)</div>' +
+      '<div style="display:flex;gap:6px;margin-bottom:10px"><input class="input" id="wOpens" type="datetime-local" value="' + toLocalInput(w.opensAt) + '" style="flex:1"><button class="btn btn-outline btn-sm" id="wOpensSave">Saqlash</button></div>' +
+      '<div id="wPrizes">' + prizes + '</div>' +
+      '<button class="btn btn-outline btn-sm" id="addPrize" style="width:100%;margin-top:8px">+ Sovrin qo\'shish</button>' +
+      '<div style="font-size:11px;color:var(--muted-l);margin-top:8px">🏆 G\'oliblar: <b style="color:var(--text)">' + (w.winners || 0) + '</b>' + (w.spins ? ' / ' + w.spins + ' aylantirish' : '') + '</div>';
+    document.getElementById('wEnabled').onchange = function () { api('/admin/webinars/' + id + '/wheel/config', { method: 'PATCH', body: JSON.stringify({ enabled: this.checked }) }).then(function () { toast('Saqlandi'); }); };
+    document.getElementById('wOpensSave').onclick = function () { var v = document.getElementById('wOpens').value; api('/admin/webinars/' + id + '/wheel/config', { method: 'PATCH', body: JSON.stringify({ opensAt: v ? new Date(v).toISOString() : null }) }).then(function () { toast('Saqlandi'); reloadWheel(live, id); }); };
+    document.getElementById('addPrize').onclick = function () { prizeModal(id, null, function () { reloadWheel(live, id); }); };
+    el.querySelectorAll('[data-editp]').forEach(function (b) { b.onclick = function () { var p = (w.prizes || []).filter(function (x) { return x.id === b.dataset.editp; })[0]; prizeModal(id, p, function () { reloadWheel(live, id); }); }; });
+    el.querySelectorAll('[data-delp]').forEach(function (b) { b.onclick = function () { if (!confirm('Sovrin o\'chirilsinmi?')) return; api('/admin/webinars/' + id + '/wheel/prizes/' + b.dataset.delp, { method: 'DELETE' }).then(function () { reloadWheel(live, id); }); }; });
+  }
+  function prizeModal(id, prize, onSaved) {
+    var edit = !!prize; prize = prize || {};
+    var ov = modal('<div class="modal-head"><h2>' + (edit ? 'Sovrinni tahrirlash' : 'Yangi sovrin') + '</h2><button class="btn btn-ghost btn-sm" data-x>✕</button></div>' +
+      '<div class="modal-body"><div class="form-grid">' +
+      '<div><label class="label">Yutuq nomi</label><input class="input" id="pTitle" placeholder="20% chegirma" value="' + esc(prize.title || '') + '"></div>' +
+      '<div><label class="label">Shart — nechta o\'quvchida ochilsin (maxfiy)</label><input class="input" id="pMin" type="number" min="0" value="' + (prize.minViewers != null ? prize.minViewers : 0) + '"><div style="font-size:11px;color:var(--muted);margin-top:3px">Vebinarda ko\'rinadigan o\'quvchilar shu songa yetmasa, bu sovrin barabanda ko\'rinadi lekin tushmaydi.</div></div>' +
+      '<div style="display:flex;gap:10px"><div style="flex:1"><label class="label">Ehtimol (weight)</label><input class="input" id="pWeight" type="number" min="1" value="' + (prize.weight || 1) + '"></div>' +
+      '<div style="flex:1"><label class="label">Limit (ixtiyoriy)</label><input class="input" id="pLimit" type="number" min="1" placeholder="cheksiz" value="' + (prize.quantityLimit != null ? prize.quantityLimit : '') + '"></div></div>' +
+      '<div><label class="label">Rang</label><input class="input" id="pColor" type="color" value="' + (prize.color || '#7c6cff') + '" style="height:38px;padding:4px"></div>' +
+      (edit ? '<label style="display:flex;align-items:center;gap:8px;font-size:13px"><input type="checkbox" id="pActive"' + (prize.isActive !== false ? ' checked' : '') + '> Faol</label>' : '') +
+      '<div id="pErr" style="color:var(--rose);font-size:12px"></div></div></div>' +
+      '<div class="modal-foot"><button class="btn btn-ghost" data-x>Bekor</button><button class="btn btn-primary" id="pSave">' + (edit ? 'Saqlash' : 'Qo\'shish') + '</button></div>');
+    ov.querySelectorAll('[data-x]').forEach(function (b) { b.onclick = function () { ov.remove(); }; });
+    ov.querySelector('#pSave').onclick = async function () {
+      var title = ov.querySelector('#pTitle').value.trim(); if (!title) { ov.querySelector('#pErr').textContent = 'Nom kiriting'; return; }
+      var body = { title: title, minViewers: Number(ov.querySelector('#pMin').value) || 0, weight: Number(ov.querySelector('#pWeight').value) || 1, color: ov.querySelector('#pColor').value };
+      var lim = ov.querySelector('#pLimit').value; if (lim) body.quantityLimit = Number(lim);
+      if (edit) body.isActive = ov.querySelector('#pActive').checked;
+      try {
+        if (edit) await api('/admin/webinars/' + id + '/wheel/prizes/' + prize.id, { method: 'PATCH', body: JSON.stringify(body) });
+        else await api('/admin/webinars/' + id + '/wheel/prizes', { method: 'POST', body: JSON.stringify(body) });
+        toast('Saqlandi'); ov.remove(); onSaved();
+      } catch (e) { ov.querySelector('#pErr').textContent = e.message; }
+    };
   }
   function reloadCtas(live, id) { api('/admin/webinars/' + id + '/cta').then(function (l) { live.ctas = l || []; renderCtaPanel(live, id); }).catch(function () {}); }
   function ctaModal(id, onCreated) {

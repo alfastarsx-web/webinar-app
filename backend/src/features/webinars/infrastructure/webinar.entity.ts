@@ -94,6 +94,14 @@ export class Webinar {
   @Column({ name: 'join_announce', default: false })
   joinAnnounce: boolean;
 
+  // Omad barabani (prize wheel) konfiguratsiyasi
+  @Column({ name: 'wheel_enabled', default: false })
+  wheelEnabled: boolean;
+
+  // Baraban ochilish vaqti (viewerda countdown shu vaqtga sanaydi). null = darhol.
+  @Column({ name: 'wheel_opens_at', type: 'timestamptz', nullable: true })
+  wheelOpensAt: Date | null;
+
   @Column({ name: 'created_by', type: 'uuid', nullable: true })
   createdBy: string | null;
 
