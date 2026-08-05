@@ -22,6 +22,7 @@
     blocked: false,
     ctaDone: {},
     wheel: null, // { enabled, opensAt, segments, alreadySpun, result }
+    rsvp: null, // { answered, attending }
   };
 
   var socket = null;
@@ -103,6 +104,7 @@
       api('/webinars/' + ex.webinarId + '/cta').catch(function () { return []; }),
       api('/webinars/' + ex.webinarId + '/slides').catch(function () { return { pages: [] }; }),
       api('/webinars/' + ex.webinarId + '/wheel').catch(function () { return null; }),
+      api('/webinars/' + ex.webinarId + '/rsvp').catch(function () { return null; }),
     ]);
     state.webinar = results[0];
     state.messages = results[1].items || [];
@@ -110,6 +112,7 @@
     state.ctas = results[2] || [];
     state.slides = (results[3] && results[3].pages) || [];
     state.wheel = results[4];
+    state.rsvp = results[5];
     state.mode = 'connecting';
     connect(ex.webinarId);
     applyScreen();
@@ -132,8 +135,8 @@
     socket.io.on('reconnect_attempt', function () { state.mode = 'reconnecting'; render(); });
     socket.on('disconnect', function () { state.mode = 'reconnecting'; if (heartbeatTimer) clearInterval(heartbeatTimer); render(); });
     socket.on('chat:message', function (m) { onMessage(m); });
-    socket.on('chat:delete', function (d) { state.messages = state.messages.filter(function (m) { return m.id !== d.messageId; }); if (state.screen === 'live') renderChatList(); });
-    socket.on('chat:pin', function (d) { state.pinned = d.message; if (state.screen === 'live') renderPinned(); });
+    socket.on('chat:delete', function (d) { state.messages = state.messages.filter(function (m) { return m.id !== d.messageId; }); if ($('#chatList')) renderChatList(); });
+    socket.on('chat:pin', function (d) { state.pinned = d.message; if ($('#pinnedWrap')) renderPinned(); });
     socket.on('chat:mode', function (d) { if (state.webinar) { state.webinar.chatMode = d.mode; state.webinar.chatSlowSeconds = d.slowSeconds; renderInput(); } });
     socket.on('chat:rejected', function (r) { showReject(r); });
     socket.on('viewers:update', function (v) { state.viewers = v; updateViewers(); });
@@ -151,9 +154,7 @@
   function onMessage(m) {
     state.messages.push(m);
     if (state.messages.length > 200) state.messages = state.messages.slice(-200);
-    if (state.screen === 'live') {
-      appendMessage(m);
-    }
+    if ($('#chatList')) appendMessage(m);
   }
   function onSlide(d) {
     if (!state.webinar) return;
@@ -244,11 +245,49 @@
   function renderWaiting() {
     var w = state.webinar;
     app.innerHTML = statusbarHtml() +
-      '<div class="center"><div class="glass-soft" style="border-radius:999px;padding:4px 12px;font-size:12px" class="muted">Efir hali boshlanmadi</div>' +
-      '<h1 style="margin-top:12px">' + esc(w.title) + '</h1>' + (w.speakerName ? '<p>' + esc(w.speakerName) + '</p>' : '') +
-      '<div class="countdown" id="cd"></div><p style="margin-top:20px">Efir tez orada boshlanadi</p></div>';
+      '<div class="wait-top">' +
+        '<div class="wait-badge">Efir hali boshlanmadi</div>' +
+        '<h1 class="wait-title">' + esc(w.title) + '</h1>' +
+        (w.speakerName ? '<p class="wait-speaker">Spiker: <b>' + esc(w.speakerName) + '</b>' + (w.speakerTitle ? ', ' + esc(w.speakerTitle) : '') + '</p>' : '') +
+        '<div class="countdown" id="cd"></div>' +
+        '<div id="rsvpBlock"></div>' +
+      '</div>' +
+      '<div class="chat"><div class="chat-head">💬 Suhbat — efirgacha muhokama qiling</div><div id="pinnedWrap"></div>' +
+        '<div class="chat-scroll"><div class="chat-list" id="chatList"></div></div>' +
+        '<div class="inputbar" id="inputbar"></div></div>';
     wireStatus();
     if (w.scheduledAt) startCountdown(new Date(w.scheduledAt).getTime());
+    renderRsvp(); renderPinned(); renderChatList(); renderInput();
+    var list = $('#chatList');
+    if (list) list.addEventListener('scroll', function () {
+      var dist = list.scrollHeight - list.scrollTop - list.clientHeight;
+      atBottom = dist < 60; if (atBottom) { newCount = 0; hideNewBtn(); }
+    });
+    scrollBottom();
+  }
+
+  function renderRsvp() {
+    var box = $('#rsvpBlock'); if (!box) return;
+    var r = state.rsvp;
+    if (r && r.answered) {
+      box.innerHTML = r.attending
+        ? '<div class="rsvp-done yes"><div class="rsvp-emoji">✅</div><div><b>Ajoyib, sizni kutamiz!</b><div class="rsvp-note">Efir boshlanishidan oldin telefon orqali eslatamiz.</div></div></div>'
+        : '<div class="rsvp-done no"><div class="rsvp-emoji">🙂</div><div><b>Rahmat!</b><div class="rsvp-note">Fikringiz o‘zgarsa, shu yerga qaytib start bosishingiz mumkin.</div></div></div>';
+      return;
+    }
+    box.innerHTML =
+      '<div class="rsvp-card">' +
+      '<div class="rsvp-q">Siz shu vebinarga qatnashasizmi?</div>' +
+      '<div class="rsvp-sub">"Ha" desangiz — efir oldidan telefon orqali eslatib qo‘yamiz 📞</div>' +
+      '<div class="rsvp-btns"><button class="rsvp-yes" id="rsvpYes">Ha, qatnashaman</button><button class="rsvp-no" id="rsvpNo">Yo‘q</button></div>' +
+      '</div>';
+    $('#rsvpYes').onclick = function () { submitRsvp(true); };
+    $('#rsvpNo').onclick = function () { submitRsvp(false); };
+  }
+  function submitRsvp(attending) {
+    state.rsvp = { answered: true, attending: attending }; // optimistik
+    renderRsvp();
+    api('/webinars/' + state.webinar.id + '/rsvp', { method: 'POST', body: JSON.stringify({ attending: attending }) }).catch(function () {});
   }
   function startCountdown(target) {
     function tick() {

@@ -48,9 +48,10 @@ img { max-width: 100%; }
 .content { position: relative; width: 100%; aspect-ratio: 16/9; border-radius: 16px; overflow: hidden; background: #000; border: 1px solid rgba(255,255,255,0.1);
   box-shadow: inset 0 1px 0 0 rgba(255,255,255,0.6), 0 10px 30px -14px rgba(30,41,59,0.28); }
 .content iframe { width: 100%; height: 100%; border: 0; }
-/* Qattiq rejim: faqat yuqori chiziqni to'sadi (YouTube logo/sarlavha havolasi) —
-   markaz play/pause uchun ochiq qoladi. */
-.video-overlay { position: absolute; top: 0; left: 0; right: 0; height: 46px; }
+/* Qattiq rejim: butun videoni to'sadi — YouTube logosi, sarlavhasi va "Watch on
+   YouTube" havolasi bosilib efirdan chiqib ketishning oldini oladi. Jonli oqim
+   bo'lgani uchun play/pause kerak emas. */
+.video-overlay { position: absolute; inset: 0; z-index: 6; background: transparent; }
 .slide-layer { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: #10131c; }
 .slide-layer img { max-height: 100%; max-width: 100%; object-fit: contain; }
 .slide-num { position: absolute; bottom: 8px; right: 8px; background: rgba(0,0,0,0.6); color: #fff; border-radius: 999px; padding: 2px 8px; font-size: 11px; }
@@ -152,6 +153,31 @@ img { max-width: 100%; }
 .input-field input::placeholder { color: #94a3b8; }
 .send-btn { width: 44px; height: 44px; flex-shrink: 0; display: grid; place-items: center; border-radius: 50%; background: #6d5efc; color: #fff; }
 .send-btn:disabled { opacity: 0.4; }
+
+/* Kutish sahifasi (rejalashtirilgan efir) */
+.wait-top { padding: 20px 16px 12px; text-align: center; border-bottom: 1px solid rgba(0,0,0,0.05); }
+.wait-badge { display: inline-block; border-radius: 999px; padding: 4px 14px; font-size: 12px; font-weight: 600; color: #64748b; background: rgba(255,255,255,0.6); border: 1px solid rgba(15,23,42,0.06); }
+.wait-title { margin-top: 12px; font-size: 19px; font-weight: 700; line-height: 1.25; }
+.wait-speaker { margin-top: 6px; font-size: 13px; color: #64748b; }
+.wait-speaker b { color: #1e293b; }
+.wait-top .countdown { justify-content: center; margin-top: 16px; }
+
+.rsvp-card { margin: 18px auto 4px; max-width: 340px; border-radius: 18px; padding: 16px; text-align: center;
+  background: radial-gradient(120% 100% at 50% 0%, rgba(109,94,252,0.10), transparent 70%), rgba(255,255,255,0.66);
+  border: 1px solid rgba(109,94,252,0.22); box-shadow: 0 12px 30px -16px rgba(109,94,252,0.5); }
+.rsvp-q { font-size: 16px; font-weight: 700; color: #1e293b; }
+.rsvp-sub { margin-top: 6px; font-size: 12.5px; color: #64748b; }
+.rsvp-btns { margin-top: 14px; display: flex; gap: 10px; }
+.rsvp-yes, .rsvp-no { flex: 1; border-radius: 12px; padding: 12px; font-size: 14px; font-weight: 700; }
+.rsvp-yes { color: #fff; background: linear-gradient(90deg, #7c6cff, #a855f7); box-shadow: 0 10px 22px -10px rgba(124,108,255,0.7); }
+.rsvp-yes:active { transform: scale(0.98); }
+.rsvp-no { color: #64748b; background: rgba(255,255,255,0.7); border: 1px solid rgba(15,23,42,0.08); }
+.rsvp-done { margin: 18px auto 4px; max-width: 340px; display: flex; align-items: center; gap: 12px; text-align: left; border-radius: 16px; padding: 14px 16px; }
+.rsvp-done.yes { background: rgba(16,185,129,0.10); border: 1px solid rgba(16,185,129,0.28); }
+.rsvp-done.no { background: rgba(255,255,255,0.66); border: 1px solid rgba(15,23,42,0.07); }
+.rsvp-done b { font-size: 15px; color: #1e293b; }
+.rsvp-emoji { font-size: 26px; flex-shrink: 0; }
+.rsvp-note { margin-top: 2px; font-size: 12.5px; color: #64748b; }
 
 /* Center screens (waiting/ended/error) */
 .center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center; }
