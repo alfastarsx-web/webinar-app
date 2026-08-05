@@ -340,7 +340,9 @@
       (isLive ? '<button class="btn btn-danger" id="endBtn">■ Efirni yakunlash</button>' : '<button class="btn btn-primary" id="startBtn">▶ Efirni boshlash</button>') + '</div>' +
       '<div class="live-grid"><div class="col-ctrl">' +
         '<div class="lcard"><div class="h">Slaydlar</div><div id="slidePanel"></div></div>' +
-        '<div class="lcard"><div class="h">Ko\'rinish</div><div class="seg c3" id="viewSeg">' + seg(['video:Video', 'slide:Slayd', 'split:Split'], w.viewMode) + '</div></div>' +
+        '<div class="lcard"><div class="h">Ko\'rinish</div><div class="seg c3" id="viewSeg">' + seg(['video:Video', 'slide:Slayd', 'split:Split'], w.viewMode) + '</div>' +
+          '<label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12.5px;cursor:pointer"><input type="checkbox" id="recSync"' + (w.recordedSync ? ' checked' : '') + '> 🎬 Avtovebinar (yozib olingan video efirdek sinxron)</label>' +
+          '<div style="font-size:11px;color:var(--muted-l);margin-top:4px">Yoqilsa: video hammaga bir xil daqiqada ko\'rinadi, boshidan boshlanmaydi. "Efirni boshlash" — tasmani 0\'dan yoqadi.</div></div>' +
         '<div class="lcard"><div class="h">Tomoshabinlar soni</div><div style="display:flex;gap:8px"><input class="input" id="extra" type="number" value="' + (w.viewersExtra || 0) + '"><button class="btn btn-primary" id="extraSave">Saqlash</button></div><div style="font-size:11px;color:var(--muted-l);margin-top:8px">Ko\'rinadigan = real + qo\'shimcha</div></div>' +
         '<div class="lcard"><div class="h">CTA tugmalari</div><div id="ctaPanel"></div></div>' +
         '<div class="lcard"><div class="h">🎡 Omad barabani</div><div id="wheelPanel"></div></div>' +
@@ -357,6 +359,7 @@
     document.getElementById('viewSeg').querySelectorAll('button').forEach(function (b) { b.onclick = function () { setSeg('viewSeg', b); live.webinar.viewMode = b.dataset.v; api('/admin/webinars/' + id, { method: 'PATCH', body: JSON.stringify({ viewMode: b.dataset.v }) }); }; });
     document.getElementById('chatSeg').querySelectorAll('button').forEach(function (b) { b.onclick = function () { setSeg('chatSeg', b); live.webinar.chatMode = b.dataset.v; api('/admin/webinars/' + id + '/chat/mode', { method: 'POST', body: JSON.stringify({ mode: b.dataset.v }) }); }; });
     document.getElementById('extraSave').onclick = function () { var n = Number(document.getElementById('extra').value) || 0; api('/admin/webinars/' + id, { method: 'PATCH', body: JSON.stringify({ viewersExtra: n }) }); toast('Saqlandi'); };
+    var rs = document.getElementById('recSync'); if (rs) rs.onchange = function () { live.webinar.recordedSync = this.checked; api('/admin/webinars/' + id, { method: 'PATCH', body: JSON.stringify({ recordedSync: this.checked }) }).then(function () { toast(rs.checked ? 'Avtovebinar yoqildi' : 'Avtovebinar o\'chirildi'); }); };
     document.getElementById('modSend').onclick = doModSend; document.getElementById('modMsg').addEventListener('keydown', function (e) { if (e.key === 'Enter') doModSend(); });
     function doModSend() { var inp = document.getElementById('modMsg'); var t = inp.value.trim(); if (!t) return; var ann = document.getElementById('annCk').checked; api('/admin/webinars/' + id + '/chat/' + (ann ? 'announce' : 'messages'), { method: 'POST', body: JSON.stringify({ text: t }) }); inp.value = ''; }
     redrawLiveChat(live); renderCtaPanel(live, id); renderWheelPanel(live, id); renderParticipants(live, id); renderSlidePanel(live, id); updateLiveStats(live);

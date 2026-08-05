@@ -36,6 +36,11 @@ export class Webinar {
   @Column({ name: 'youtube_video_id', nullable: true })
   youtubeVideoId: string | null;
 
+  // Avtovebinar: yozib olingan YouTube video efirdek sinxron ko'rsatiladi
+  // (pozitsiya = hozir - startedAt). Har bir tomoshabin bir xil daqiqada ko'radi.
+  @Column({ name: 'recorded_sync', default: false })
+  recordedSync: boolean;
+
   @Index()
   @Column({ name: 'scheduled_at', type: 'timestamptz', nullable: true })
   scheduledAt: Date | null;

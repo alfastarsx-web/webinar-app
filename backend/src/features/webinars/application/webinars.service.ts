@@ -67,12 +67,29 @@ export class WebinarsService {
     }
     if (dto.scheduledAt !== undefined) webinar.scheduledAt = new Date(dto.scheduledAt);
     if (dto.viewMode !== undefined) webinar.viewMode = dto.viewMode;
+    const wasRecorded = webinar.recordedSync;
     this.applyOptional(webinar, dto);
-    return this.webinars.save(webinar);
+
+    // Jonli efirda avtovebinar yangi yoqilsa — "tasma" shu ondan boshlanadi.
+    if (dto.recordedSync === true && !wasRecorded && webinar.status === WebinarStatus.Live) {
+      webinar.startedAt = new Date();
+    }
+    const saved = await this.webinars.save(webinar);
+
+    // Live tomoshabinlar video sinxronini yangilashi uchun.
+    if (dto.recordedSync !== undefined || dto.youtubeUrl !== undefined) {
+      this.bus.toWebinar(saved.id, 'video:sync', {
+        recordedSync: saved.recordedSync,
+        startedAt: saved.startedAt,
+        youtubeVideoId: saved.youtubeVideoId,
+      });
+    }
+    return saved;
   }
 
   private applyOptional(webinar: Webinar, dto: CreateWebinarDto): void {
     if (dto.videoControlMode !== undefined) webinar.videoControlMode = dto.videoControlMode;
+    if (dto.recordedSync !== undefined) webinar.recordedSync = dto.recordedSync;
     if (dto.chatMode !== undefined) webinar.chatMode = dto.chatMode;
     if (dto.viewersExtra !== undefined) webinar.viewersExtra = dto.viewersExtra;
     if (dto.chatSlowSeconds !== undefined) webinar.chatSlowSeconds = dto.chatSlowSeconds;
@@ -84,9 +101,11 @@ export class WebinarsService {
   async start(id: string): Promise<Webinar> {
     const webinar = await this.getOrFail(id);
     webinar.status = WebinarStatus.Live;
-    webinar.startedAt = webinar.startedAt ?? new Date();
+    // Avtovebinar bo'lsa har "boshlash"da tasma 0'dan boshlanadi; jonli efirda esa
+    // birinchi boshlangan vaqt saqlanadi.
+    webinar.startedAt = webinar.recordedSync ? new Date() : (webinar.startedAt ?? new Date());
     const saved = await this.webinars.save(webinar);
-    this.bus.toWebinar(id, 'webinar:status', { status: WebinarStatus.Live });
+    this.bus.toWebinar(id, 'webinar:status', { status: WebinarStatus.Live, startedAt: saved.startedAt });
     return saved;
   }
 
@@ -125,6 +144,8 @@ export class WebinarsService {
       speakerTitle: webinar.speakerTitle,
       speakerPhotoUrl: webinar.speakerPhotoUrl,
       youtubeVideoId: webinar.youtubeVideoId,
+      recordedSync: webinar.recordedSync,
+      startedAt: webinar.startedAt,
       scheduledAt: webinar.scheduledAt,
       status: webinar.status,
       viewMode: webinar.viewMode,

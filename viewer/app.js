@@ -142,7 +142,8 @@
     socket.on('chat:rejected', function (r) { showReject(r); });
     socket.on('viewers:update', function (v) { state.viewers = v; updateViewers(); });
     socket.on('view:mode', function (d) { if (state.webinar) { state.webinar.viewMode = d.mode; renderContent(); } });
-    socket.on('webinar:status', function (d) { if (state.webinar) { state.webinar.status = d.status; applyScreen(); render(); } });
+    socket.on('webinar:status', function (d) { if (state.webinar) { state.webinar.status = d.status; if (d.startedAt) state.webinar.startedAt = d.startedAt; applyScreen(); render(); } });
+    socket.on('video:sync', function (d) { if (state.webinar) { state.webinar.recordedSync = d.recordedSync; state.webinar.startedAt = d.startedAt; state.webinar.youtubeVideoId = d.youtubeVideoId; if (state.screen === 'live') renderContent(); } });
     socket.on('slide:change', function (d) { onSlide(d); });
     socket.on('cta:update', function (d) { state.ctas = d.activeCtas || []; renderCta(); });
     socket.on('wheel:update', function (d) { if (!state.wheel) state.wheel = {}; state.wheel.enabled = d.enabled; state.wheel.opensAt = d.opensAt; state.wheel.segments = d.segments; renderWheel(); });
@@ -349,6 +350,19 @@
         (state.slides.length ? '<div class="slide-num">' + (w.currentSlideIndex + 1) + ' / ' + state.slides.length + '</div>' : '') + '</div>';
     }
     var videoCls = mode === 'video' ? '' : mode === 'split' ? 'video-pip' : 'video-hidden';
+    var syncMode = vid && w.recordedSync && w.status === 'live' && w.startedAt;
+    if (syncMode) {
+      // Avtovebinar: yozib olingan video efirdek sinxron (pozitsiya = hozir - startedAt).
+      html += '<div class="' + videoCls + '" style="position:absolute;inset:' + (mode === 'video' ? '0' : 'auto') + '">' +
+        '<div id="ytsync"></div>' +
+        '<div class="video-overlay"></div>' +
+        '<button class="unmute-btn" id="unmuteBtn">🔊 Ovozni yoqish</button>' +
+        '</div>';
+      c.innerHTML = html;
+      initSyncedPlayer(vid, new Date(w.startedAt).getTime());
+      return;
+    }
+    destroySyncedPlayer();
     if (vid) {
       var origin = encodeURIComponent(location.origin);
       var controls = w.videoControlMode === 'free' ? 1 : 0;
@@ -360,6 +374,69 @@
       html = '<div class="content-placeholder">Video hali ulanmagan</div>';
     }
     c.innerHTML = html;
+  }
+
+  // ---------- Avtovebinar: sinxron YouTube pleer ----------
+  var ytPlayer = null, ytSyncTimer = null, ytReadyCbs = [], ytCurrentVid = null;
+  function loadYT(cb) {
+    if (window.YT && window.YT.Player) return cb();
+    ytReadyCbs.push(cb);
+    if (window.__ytLoading) return;
+    window.__ytLoading = true;
+    var prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = function () { if (prev) prev(); ytReadyCbs.forEach(function (f) { f(); }); ytReadyCbs = []; };
+    var s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(s);
+  }
+  function offsetSec(startMs) { return (Date.now() - startMs) / 1000; }
+  function destroySyncedPlayer() {
+    if (ytSyncTimer) { clearInterval(ytSyncTimer); ytSyncTimer = null; }
+    if (ytPlayer && ytPlayer.destroy) { try { ytPlayer.destroy(); } catch (e) {} }
+    ytPlayer = null; ytCurrentVid = null;
+  }
+  function initSyncedPlayer(vid, startMs) {
+    destroySyncedPlayer();
+    ytCurrentVid = vid;
+    loadYT(function () {
+      var el = document.getElementById('ytsync'); if (!el || ytCurrentVid !== vid) return;
+      ytPlayer = new YT.Player('ytsync', {
+        videoId: vid,
+        playerVars: { autoplay: 1, controls: 0, disablekb: 1, modestbranding: 1, rel: 0, playsinline: 1, fs: 0, iv_load_policy: 3, mute: 1, origin: location.origin },
+        events: {
+          onReady: function (e) {
+            e.target.mute(); // ovozsiz avtoplay ishonchli ishlaydi; user tugma bilan yoqadi
+            seekToLive(e.target, startMs); e.target.playVideo();
+            startSyncLoop(startMs);
+            var ub = document.getElementById('unmuteBtn');
+            if (ub) ub.onclick = function () { try { ytPlayer.unMute(); ytPlayer.setVolume(100); } catch (e2) {} ub.style.display = 'none'; };
+          },
+          onStateChange: function (e) {
+            if (e.data === 1 /*playing*/) { var ub = document.getElementById('unmuteBtn'); if (ub && ytPlayer && ytPlayer.isMuted && !ytPlayer.isMuted()) ub.style.display = 'none'; }
+            if (e.data === 2 /*paused*/) { var dur = ytPlayer.getDuration ? ytPlayer.getDuration() : 0; if (!dur || offsetSec(startMs) < dur - 1) ytPlayer.playVideo(); }
+          },
+        },
+      });
+    });
+  }
+  function seekToLive(p, startMs) {
+    var dur = p.getDuration ? p.getDuration() : 0;
+    var exp = offsetSec(startMs);
+    p.seekTo(dur && exp >= dur ? dur : Math.max(0, exp), true);
+  }
+  function startSyncLoop(startMs) {
+    if (ytSyncTimer) clearInterval(ytSyncTimer);
+    ytSyncTimer = setInterval(function () {
+      if (!ytPlayer || !ytPlayer.getCurrentTime) return;
+      var dur = ytPlayer.getDuration ? ytPlayer.getDuration() : 0;
+      var exp = offsetSec(startMs);
+      if (dur && exp >= dur - 0.5) { // video tugadi
+        clearInterval(ytSyncTimer); ytSyncTimer = null;
+        if (ytPlayer.pauseVideo) ytPlayer.pauseVideo();
+        return;
+      }
+      var cur = ytPlayer.getCurrentTime();
+      if (Math.abs(cur - exp) > 1.8) ytPlayer.seekTo(exp, true); // drift tuzatish
+      if (ytPlayer.getPlayerState && ytPlayer.getPlayerState() !== 1 && ytPlayer.playVideo) ytPlayer.playVideo();
+    }, 3000);
   }
 
   function renderCta() {
