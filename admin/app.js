@@ -518,8 +518,15 @@
       document.getElementById('sNext').onclick = function () { goSlide(live, id, live.slideIndex + 1); };
     } else { el.innerHTML = '<div style="font-size:12px;color:var(--muted-l);margin-bottom:8px">Prezentatsiya yuklanmagan</div>'; }
     el.innerHTML += '<input type="file" id="pdfInp" accept="application/pdf" style="display:none"><button class="btn btn-outline btn-sm" id="pdfBtn" style="width:100%;margin-top:8px">PDF yuklash</button>';
+    // HTML prezentatsiya havolasi (PDF o'rniga iframe'da ko'rsatiladi)
+    el.innerHTML += '<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border)">' +
+      '<div style="font-size:11px;color:var(--muted);margin-bottom:4px">yoki HTML prezentatsiya havolasi</div>' +
+      '<div style="display:flex;gap:6px"><input class="input" id="slideUrl" placeholder="https://…" value="' + esc(live.webinar.slideUrl || '') + '" style="flex:1"><button class="btn btn-outline btn-sm" id="slideUrlSave">Saqlash</button></div>' +
+      (live.webinar.slideUrl ? '<button class="btn btn-ghost btn-sm" id="slideUrlClear" style="margin-top:6px;color:var(--rose)">Havolani olib tashlash</button>' : '') + '</div>';
     document.getElementById('pdfBtn').onclick = function () { document.getElementById('pdfInp').click(); };
     document.getElementById('pdfInp').onchange = async function (e) { var f = e.target.files[0]; if (!f) return; var fd = new FormData(); fd.append('file', f); toast('Yuklanmoqda…'); await api('/admin/webinars/' + id + '/decks', { method: 'POST', body: fd }).catch(function () {}); };
+    document.getElementById('slideUrlSave').onclick = function () { var u = document.getElementById('slideUrl').value.trim(); live.webinar.slideUrl = u || null; api('/admin/webinars/' + id, { method: 'PATCH', body: JSON.stringify({ slideUrl: u }) }).then(function () { toast(u ? 'Havola saqlandi' : 'Olib tashlandi'); renderSlidePanel(live, id); }); };
+    var suc = document.getElementById('slideUrlClear'); if (suc) suc.onclick = function () { live.webinar.slideUrl = null; api('/admin/webinars/' + id, { method: 'PATCH', body: JSON.stringify({ slideUrl: '' }) }).then(function () { toast('Olib tashlandi'); renderSlidePanel(live, id); }); };
   }
   function goSlide(live, id, idx) { idx = Math.max(0, Math.min(idx, live.slides.length - 1)); live.slideIndex = idx; var body = { slideIndex: idx }; if (live.deckId) body.deckId = live.deckId; api('/admin/webinars/' + id + '/slide', { method: 'POST', body: JSON.stringify(body) }); updateSlidePreview(live); }
   function updateSlidePreview(live) { var img = document.getElementById('slideImg'), num = document.getElementById('sNum'); if (img && live.slides[live.slideIndex]) img.src = cdn(live.slides[live.slideIndex].imageUrl); if (num) num.textContent = (live.slideIndex + 1) + ' / ' + live.slides.length; }

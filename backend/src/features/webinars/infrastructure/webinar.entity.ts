@@ -41,6 +41,10 @@ export class Webinar {
   @Column({ name: 'recorded_sync', default: false })
   recordedSync: boolean;
 
+  // HTML prezentatsiya havolasi (PDF o'rniga iframe'da ko'rsatiladi).
+  @Column({ name: 'slide_url', type: 'text', nullable: true })
+  slideUrl: string | null;
+
   @Index()
   @Column({ name: 'scheduled_at', type: 'timestamptz', nullable: true })
   scheduledAt: Date | null;

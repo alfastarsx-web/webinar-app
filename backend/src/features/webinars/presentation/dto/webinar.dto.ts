@@ -42,6 +42,7 @@ export class CreateWebinarDto {
   @IsOptional() @IsBoolean() accessOpen?: boolean;
   @IsOptional() @IsBoolean() joinAnnounce?: boolean;
   @IsOptional() @IsBoolean() recordedSync?: boolean;
+  @IsOptional() @IsString() @MaxLength(2000) slideUrl?: string;
 }
 
 export class UpdateWebinarDto extends CreateWebinarDto {
