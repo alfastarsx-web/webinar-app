@@ -96,6 +96,8 @@ export class WebinarGateway
     if (st && st.role === 'viewer') {
       await this.presence.leave(st.webinarId, st.userId);
       await this.sessions.close(st.webinarId, st.userId);
+      // Adminlarga foydalanuvchi chiqib ketdi (ishtirokchilar ro'yxatini yangilash uchun)
+      this.bus.toAdmins(st.webinarId, 'admin:user_left', { userId: st.userId, name: st.name });
     }
     this.state.delete(client.id);
   }

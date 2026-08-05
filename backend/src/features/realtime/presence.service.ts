@@ -65,6 +65,13 @@ export class PresenceService {
     return keys.length;
   }
 
+  /** Ayni damda onlayn foydalanuvchilarning userId'lari to'plami. */
+  async onlineUserIds(webinarId: string): Promise<Set<string>> {
+    const keys = await this.scanKeys(webinarId);
+    const prefix = `webinar:${webinarId}:online:`;
+    return new Set(keys.map((k) => k.slice(prefix.length)));
+  }
+
   /**
    * Ko'rsatish uchun onlayn foydalanuvchilardan tasodifiy N ta ismni qaytaradi (TZ 2.5.3).
    * Ismlar har chaqiruvda aralashtiriladi — jonli "aylanish" taassuroti uchun.
