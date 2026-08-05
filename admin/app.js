@@ -189,12 +189,12 @@
       '<div class="modal-body" id="rbody"><div class="empty">Yuklanmoqda…</div></div>', 'lg');
     ov.querySelectorAll('[data-x]').forEach(function (b) { b.onclick = function () { ov.remove(); }; });
     var body = ov.querySelector('#rbody');
-    Promise.all([ api('/admin/webinars/' + w.id + '/report/summary').catch(function () { return null; }), api('/admin/webinars/' + w.id + '/report/viewers').catch(function () { return []; }), api('/admin/webinars/' + w.id + '/report/leads').catch(function () { return []; }) ])
+    Promise.all([ api('/admin/webinars/' + w.id + '/report/summary').catch(function () { return null; }), api('/admin/webinars/' + w.id + '/report/viewers').catch(function () { return []; }), api('/admin/webinars/' + w.id + '/report/leads').catch(function () { return []; }), api('/admin/webinars/' + w.id + '/rsvp').catch(function () { return { yes: 0, no: 0, attendees: [] }; }) ])
       .then(function (r) {
-        var sum = r[0], viewers = r[1], leads = r[2]; var tab = 'summary';
+        var sum = r[0], viewers = r[1], leads = r[2], rsvp = r[3]; var tab = 'summary';
         function draw() {
           var max = Math.max.apply(null, [1].concat((sum && sum.retention || []).map(function (x) { return x.active; })));
-          body.innerHTML = '<div class="tabs">' + ['summary:Umumiy', 'viewers:Tomoshabinlar', 'leads:Leadlar'].map(function (t) { var p = t.split(':'); return '<div class="tab ' + (tab === p[0] ? 'active' : '') + '" data-t="' + p[0] + '">' + p[1] + '</div>'; }).join('') + '</div><div id="tc"></div>';
+          body.innerHTML = '<div class="tabs">' + ['summary:Umumiy', 'viewers:Tomoshabinlar', 'leads:Leadlar', 'rsvp:Qatnashuvchilar (' + (rsvp.yes || 0) + ')'].map(function (t) { var p = t.split(':'); return '<div class="tab ' + (tab === p[0] ? 'active' : '') + '" data-t="' + p[0] + '">' + p[1] + '</div>'; }).join('') + '</div><div id="tc"></div>';
           body.querySelectorAll('[data-t]').forEach(function (x) { x.onclick = function () { tab = x.dataset.t; draw(); }; });
           var tc = body.querySelector('#tc');
           if (tab === 'summary' && sum) {
@@ -208,6 +208,11 @@
             tc.innerHTML = expBar(w.id, 'leads') + '<div class="card" style="overflow:auto"><table><thead><tr><th>Ism</th><th>Telefon</th><th>CTA</th><th>Efirdan</th><th>Holati</th></tr></thead><tbody>' +
               (leads.length ? leads.map(function (l) { return '<tr><td>' + esc(l.name || '—') + '</td><td>' + esc(l.phone || '—') + '</td><td>' + esc(l.ctaTitle) + '</td><td>' + (l.secondsSinceJoin != null ? mins(l.secondsSinceJoin) : '—') + '</td><td><select class="select" style="padding:4px 8px;font-size:12px" data-lead="' + l.id + '">' + ['new:Yangi', 'called:Qo\'ng\'iroq', 'won:Sotildi', 'lost:Rad etdi'].map(function (o) { var p = o.split(':'); return '<option value="' + p[0] + '"' + (l.status === p[0] ? ' selected' : '') + '>' + p[1] + '</option>'; }).join('') + '</select></td></tr>'; }).join('') : '<tr><td colspan="5" class="empty">Lead yo\'q</td></tr>') + '</tbody></table></div>';
             tc.querySelectorAll('[data-lead]').forEach(function (s) { s.onchange = function () { api('/admin/leads/' + s.dataset.lead, { method: 'PATCH', body: JSON.stringify({ status: s.value }) }).then(function () { toast('Yangilandi'); }); }; });
+          } else if (tab === 'rsvp') {
+            tc.innerHTML = '<div class="metrics" style="grid-template-columns:repeat(2,1fr)">' + met('Qatnashaman degan', fmt(rsvp.yes || 0)) + met('Yo\'q degan', fmt(rsvp.no || 0)) + '</div>' +
+              '<div style="font-size:12px;color:var(--muted);margin:12px 4px 8px">📞 Efirdan oldin telefon orqali eslatish uchun ro\'yxat:</div>' +
+              '<div class="card" style="overflow:auto"><table><thead><tr><th>Ism</th><th>Telefon</th><th>Javob vaqti</th></tr></thead><tbody>' +
+              ((rsvp.attendees && rsvp.attendees.length) ? rsvp.attendees.map(function (a) { return '<tr><td>' + esc(a.name || '—') + '</td><td>' + esc(a.phone || '—') + '</td><td style="white-space:nowrap">' + fmtDate(a.at) + '</td></tr>'; }).join('') : '<tr><td colspan="3" class="empty">Hali hech kim "Ha" demagan</td></tr>') + '</tbody></table></div>';
           }
           tc.querySelectorAll('[data-exp]').forEach(function (b) { b.onclick = function () { downloadReport(w.id, b.dataset.exp); }; });
         }

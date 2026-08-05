@@ -13,6 +13,7 @@ import { ChatModule } from './features/chat/chat.module';
 import { CtaModule } from './features/cta/cta.module';
 import { WheelModule } from './features/wheel/wheel.module';
 import { ParticipantsModule } from './features/participants/participants.module';
+import { RsvpModule } from './features/rsvp/rsvp.module';
 import { SlidesModule } from './features/slides/slides.module';
 import { RealtimeModule } from './features/realtime/realtime.module';
 import { ReportsModule } from './features/reports/reports.module';
@@ -38,6 +39,7 @@ import { HealthController } from './health.controller';
     CtaModule,
     WheelModule,
     ParticipantsModule,
+    RsvpModule,
     SlidesModule,
     RealtimeModule,
     ReportsModule,
