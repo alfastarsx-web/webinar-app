@@ -84,12 +84,17 @@ export class WebinarsService {
         youtubeVideoId: saved.youtubeVideoId,
       });
     }
+    // HTML prezentatsiya havolasi o'zgarsa — live tomoshabinlarga yuboramiz.
+    if (dto.slideUrl !== undefined) {
+      this.bus.toWebinar(saved.id, 'presentation:url', { slideUrl: saved.slideUrl });
+    }
     return saved;
   }
 
   private applyOptional(webinar: Webinar, dto: CreateWebinarDto): void {
     if (dto.videoControlMode !== undefined) webinar.videoControlMode = dto.videoControlMode;
     if (dto.recordedSync !== undefined) webinar.recordedSync = dto.recordedSync;
+    if (dto.slideUrl !== undefined) webinar.slideUrl = dto.slideUrl ? dto.slideUrl.trim() : null;
     if (dto.chatMode !== undefined) webinar.chatMode = dto.chatMode;
     if (dto.viewersExtra !== undefined) webinar.viewersExtra = dto.viewersExtra;
     if (dto.chatSlowSeconds !== undefined) webinar.chatSlowSeconds = dto.chatSlowSeconds;
@@ -145,6 +150,7 @@ export class WebinarsService {
       speakerPhotoUrl: webinar.speakerPhotoUrl,
       youtubeVideoId: webinar.youtubeVideoId,
       recordedSync: webinar.recordedSync,
+      slideUrl: webinar.slideUrl,
       startedAt: webinar.startedAt,
       scheduledAt: webinar.scheduledAt,
       status: webinar.status,

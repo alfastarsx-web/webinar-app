@@ -144,6 +144,7 @@
     socket.on('view:mode', function (d) { if (state.webinar) { state.webinar.viewMode = d.mode; renderContent(); } });
     socket.on('webinar:status', function (d) { if (state.webinar) { state.webinar.status = d.status; if (d.startedAt) state.webinar.startedAt = d.startedAt; applyScreen(); render(); } });
     socket.on('video:sync', function (d) { if (state.webinar) { state.webinar.recordedSync = d.recordedSync; state.webinar.startedAt = d.startedAt; state.webinar.youtubeVideoId = d.youtubeVideoId; if (state.screen === 'live') renderContent(); } });
+    socket.on('presentation:url', function (d) { if (state.webinar) { state.webinar.slideUrl = d.slideUrl; if (state.screen === 'live') renderContent(); } });
     socket.on('slide:change', function (d) { onSlide(d); });
     socket.on('cta:update', function (d) { state.ctas = d.activeCtas || []; renderCta(); });
     socket.on('wheel:update', function (d) { if (!state.wheel) state.wheel = {}; state.wheel.enabled = d.enabled; state.wheel.opensAt = d.opensAt; state.wheel.segments = d.segments; renderWheel(); });
@@ -345,9 +346,15 @@
     var showSlide = mode === 'slide' || mode === 'split';
     var html = '';
     if (showSlide) {
-      html += '<div class="slide-layer" style="' + (mode === 'split' ? 'bottom:33%' : '') + '">' +
-        (slideImg ? '<img src="' + esc(slideImg) + '" alt="">' : '<span class="muted">Slayd tez orada</span>') +
-        (state.slides.length ? '<div class="slide-num">' + (w.currentSlideIndex + 1) + ' / ' + state.slides.length + '</div>' : '') + '</div>';
+      if (w.slideUrl) {
+        // HTML prezentatsiya — havola iframe'da (PDF o'rniga)
+        html += '<div class="slide-layer" style="background:#fff;' + (mode === 'split' ? 'bottom:33%' : '') + '">' +
+          '<iframe class="html-deck" src="' + esc(w.slideUrl) + '" sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-presentation" allow="autoplay; fullscreen; encrypted-media" referrerpolicy="no-referrer"></iframe></div>';
+      } else {
+        html += '<div class="slide-layer" style="' + (mode === 'split' ? 'bottom:33%' : '') + '">' +
+          (slideImg ? '<img src="' + esc(slideImg) + '" alt="">' : '<span class="muted">Slayd tez orada</span>') +
+          (state.slides.length ? '<div class="slide-num">' + (w.currentSlideIndex + 1) + ' / ' + state.slides.length + '</div>' : '') + '</div>';
+      }
     }
     var videoCls = mode === 'video' ? '' : mode === 'split' ? 'video-pip' : 'video-hidden';
     var syncMode = vid && w.recordedSync && w.status === 'live' && w.startedAt;
