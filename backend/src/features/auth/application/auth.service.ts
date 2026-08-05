@@ -176,7 +176,13 @@ export class AuthService {
    * `?w=<id>&name=<ism>&userId=<id>` bilan). Ism va userId querydan keladi.
    * userId berilmasa — anonim mehmon (ism "Mehmon"), id brauzerda saqlanadi.
    */
-  async guestSession(webinarId: string, userId?: string, name?: string, deviceType?: string) {
+  async guestSession(
+    webinarId: string,
+    userId?: string,
+    name?: string,
+    deviceType?: string,
+    phone?: string,
+  ) {
     const webinar = await this.webinars.findOne({ where: { id: webinarId } });
     if (!webinar) throw new BadRequestException('Vebinar topilmadi');
     if (webinar.status === WebinarStatus.Ended) throw new ForbiddenException('Bu vebinar yakunlangan');
@@ -186,10 +192,13 @@ export class AuthService {
     const external = userId ? String(userId) : 'guest-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
     let viewer = await this.viewers.findOne({ where: { externalUserId: external } });
     const device = this.parseDevice(deviceType);
+    const cleanPhone = phone ? String(phone).trim().slice(0, 32) : null;
     if (!viewer) {
-      viewer = this.viewers.create({ externalUserId: external, name: name || 'Mehmon', phone: null, deviceType: device });
+      viewer = this.viewers.create({ externalUserId: external, name: name || 'Mehmon', phone: cleanPhone, deviceType: device });
     } else {
       if (name) viewer.name = name;
+      // Telefon faqat berilgan bo'lsa yangilanadi (mavjudini o'chirib yubormaymiz).
+      if (cleanPhone) viewer.phone = cleanPhone;
       viewer.deviceType = device;
     }
     viewer = await this.viewers.save(viewer);

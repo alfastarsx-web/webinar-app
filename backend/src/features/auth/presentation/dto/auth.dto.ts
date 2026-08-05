@@ -33,6 +33,11 @@ export class GuestDto {
   @IsOptional()
   @IsString()
   deviceType?: string;
+
+  // Telefon raqami (querydan) — hisobotlarda ko'rinadi, frontendga qaytarilmaydi.
+  @IsOptional()
+  @IsString()
+  phone?: string;
 }
 
 export class ViewerExchangeDto {
