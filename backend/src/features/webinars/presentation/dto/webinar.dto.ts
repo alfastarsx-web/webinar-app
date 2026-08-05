@@ -41,6 +41,7 @@ export class CreateWebinarDto {
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) viewersNamesCount?: number;
   @IsOptional() @IsBoolean() accessOpen?: boolean;
   @IsOptional() @IsBoolean() joinAnnounce?: boolean;
+  @IsOptional() @IsBoolean() recordedSync?: boolean;
 }
 
 export class UpdateWebinarDto extends CreateWebinarDto {
