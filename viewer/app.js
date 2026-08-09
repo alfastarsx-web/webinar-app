@@ -267,6 +267,33 @@
       atBottom = dist < 60; if (atBottom) { newCount = 0; hideNewBtn(); }
     });
     scrollBottom();
+    startWaitingPulse();
+  }
+
+  // Kutish xonasini jonli ko'rsatish: haqiqiy qoldirilgan xabarlarni "typing…"
+  // effekti bilan navbatma-navbat qayta ko'rsatib turadi (soxta xabar to'qilmaydi).
+  var waitingPulse = null, pulseIdx = 0;
+  function stopWaitingPulse() { if (waitingPulse) { clearInterval(waitingPulse); waitingPulse = null; } }
+  function startWaitingPulse() {
+    stopWaitingPulse();
+    waitingPulse = setInterval(function () {
+      if (state.screen !== 'waiting') { stopWaitingPulse(); return; }
+      var list = $('#chatList'); if (!list) return;
+      var pool = state.messages.filter(function (m) { return !m.system && !m.isAnnouncement && m.text; });
+      if (pool.length < 2) return; // aylantirish uchun kamida 2 ta haqiqiy xabar
+      var m = pool[pulseIdx % pool.length]; pulseIdx++;
+      var typing = document.createElement('div');
+      typing.className = 'msg typing';
+      typing.innerHTML = '<span class="name other">' + esc(m.userName) + '</span><span class="dots"><i></i><i></i><i></i></span>';
+      list.appendChild(typing); if (atBottom) scrollBottom();
+      setTimeout(function () {
+        if (!list.contains(typing)) return;
+        typing.remove();
+        list.insertAdjacentHTML('beforeend', msgHtml({ userName: m.userName, text: m.text, isModerator: m.isModerator }));
+        while (list.children.length > 40) list.removeChild(list.firstChild);
+        if (atBottom) scrollBottom();
+      }, 900 + Math.random() * 700);
+    }, 3200 + Math.random() * 1600);
   }
 
   function renderRsvp() {
