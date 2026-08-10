@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { Webinar } from '../webinars/infrastructure/webinar.entity';
 import { ChatMessage } from '../chat/infrastructure/chat-message.entity';
 import { CtaClick } from '../cta/infrastructure/cta-click.entity';
@@ -34,13 +34,16 @@ export class ViewersBroadcaster {
     if (this.running) return; // sekin so'rovda ustma-ust ishlashni oldini olish
     this.running = true;
     try {
-      const live = await this.webinars.find({ where: { status: WebinarStatus.Live } });
-      for (const webinar of live) {
+      // Live + Scheduled: kutish xonasidagi onlayn son ham ko'rinsin.
+      const active = await this.webinars.find({
+        where: { status: In([WebinarStatus.Live, WebinarStatus.Scheduled]) },
+      });
+      for (const webinar of active) {
         const update = await this.viewers.build(webinar);
         this.bus.toWebinar(webinar.id, 'viewers:update', update);
 
-        // Peak (eng yuqori real onlayn) — hisobot uchun (TZ 3.8.1)
-        if (update.real > (webinar.peakViewers ?? 0)) {
+        // Peak (eng yuqori real onlayn) — faqat jonli efir uchun (TZ 3.8.1)
+        if (webinar.status === WebinarStatus.Live && update.real > (webinar.peakViewers ?? 0)) {
           await this.webinars.update(webinar.id, {
             peakViewers: update.real,
             peakAt: new Date(),

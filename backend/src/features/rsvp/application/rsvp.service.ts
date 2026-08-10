@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { WebinarRsvp } from '../infrastructure/webinar-rsvp.entity';
 import { WebinarUser } from '../../viewers/infrastructure/webinar-user.entity';
+import { WebinarSession } from '../../sessions/infrastructure/webinar-session.entity';
 import { RealtimeBus } from '../../realtime/realtime-bus';
 
 @Injectable()
@@ -10,6 +11,7 @@ export class RsvpService {
   constructor(
     @InjectRepository(WebinarRsvp) private readonly rsvps: Repository<WebinarRsvp>,
     @InjectRepository(WebinarUser) private readonly users: Repository<WebinarUser>,
+    @InjectRepository(WebinarSession) private readonly sessions: Repository<WebinarSession>,
     private readonly bus: RealtimeBus,
   ) {}
 
@@ -40,16 +42,23 @@ export class RsvpService {
     return { answered: true, attending: saved.attending };
   }
 
-  /** Admin: qatnashmoqchilar ro'yxati (attending=true) + hisob. */
+  /** Admin: qatnashmoqchilar ro'yxati (attending=true) + hisob + "ko'rdi" funnel. */
   async adminList(webinarId: string) {
-    const rows = await this.rsvps.find({
-      where: { webinarId },
-      order: { updatedAt: 'DESC' },
-    });
+    const [rows, sessions] = await Promise.all([
+      this.rsvps.find({ where: { webinarId }, order: { updatedAt: 'DESC' } }),
+      this.sessions.find({ where: { webinarId }, select: ['userId'] }),
+    ]);
     const attending = rows.filter((r) => r.attending);
+    const yes = attending.length;
+    const no = rows.filter((r) => !r.attending).length;
+    // Sahifani ochgan (ko'rgan) noyob foydalanuvchilar soni.
+    const viewed = new Set(sessions.map((s) => s.userId)).size;
     return {
-      yes: attending.length,
-      no: rows.filter((r) => !r.attending).length,
+      viewed,
+      yes,
+      no,
+      // Ko'rgan lekin javob bermaganlar.
+      noAnswer: Math.max(0, viewed - yes - no),
       attendees: attending.map((r) => ({
         userId: r.userId,
         name: r.name,
